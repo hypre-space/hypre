@@ -59,14 +59,13 @@ PCD coarse grid correction
 ------------------------------------------------------------------------------
 
 ``HYPRE_MGRPCDSetOperators`` installs the internally owned pressure
-convection-diffusion (PCD) coarse solver. Supply the pressure convection-diffusion
-operator ``Fp``, Laplacian ``Ap``, and mass matrix ``Mp`` with the same row and
-column partitions, communicator ordering, and memory location as the MGR coarse
-operator. The matrices remain caller-owned. Passing three NULL operators disables
-PCD; an explicitly installed coarse solver takes precedence. Its installation
-preserves the PCD operators, injected solvers, and options. Clearing that solver
-with ``HYPRE_MGRSetCoarseSolver`` and a NULL solver restores the configured PCD
-solver at the next setup.
+convection-diffusion (PCD) coarse solver, replacing any other coarse solver.
+Supply the pressure convection-diffusion operator ``Fp``, Laplacian ``Ap``, and
+mass matrix ``Mp`` with the same row and column partitions and memory location
+as the MGR coarse operator. The matrices remain caller-owned. Passing three NULL
+operators disables PCD and restores the default coarse solver. Calling
+``HYPRE_MGRSetCoarseSolver`` afterwards replaces PCD; call
+``HYPRE_MGRPCDSetOperators`` again to reinstall it.
 
 For positive pressure operators and the saddle-point system ``[F B^T; B 0]``,
 the Schur complement is negative. PCD therefore applies
@@ -91,7 +90,8 @@ to retain its hierarchy across MGR setups. Restore setup type 1 before setting u
 a changed Ap. Reuse requires unchanged operator values and partitioning. The
 internal default Ap AMG is rebuilt on every MGR setup.
 
-For a non-AMG coarse solver in multilevel MGR, the coarse convergence factor is
-computed only when MGR solve printing, coarse solver printing, or logging is
-enabled. With these diagnostics disabled, the factor is zero and MGR skips the
-coarse residual matvec and dot products.
+For a non-AMG coarse solver, the coarse convergence factor (and, for a single
+MGR level, the final relative residual norm) is computed only when MGR solve
+printing, coarse solver printing, or logging is enabled. With these diagnostics
+disabled, these values are zero and MGR skips the coarse residual matvec and
+dot products.

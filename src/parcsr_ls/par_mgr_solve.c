@@ -17,6 +17,49 @@
 /*--------------------------------------------------------------------
  * hypre_MGRSolve
  *--------------------------------------------------------------------*/
+/*--------------------------------------------------------------------------
+ * Whether to measure the residual of a non-AMG coarse solver, which does not
+ * report it. This costs a matvec and reductions, so it is done only when the
+ * result is used for printing or logging.
+ *--------------------------------------------------------------------------*/
+
+static HYPRE_Int
+hypre_MGRCoarseResidualNeeded( hypre_ParMGRData *mgr_data )
+{
+   return (mgr_data -> print_level & HYPRE_MGR_PRINT_INFO_SOLVE) ||
+          (mgr_data -> cg_print_level) > 0 || (mgr_data -> logging) > 0;
+}
+
+/*--------------------------------------------------------------------------
+ * Relative residual norm ||f - A u|| / ||f|| of a coarse solve. The work vector
+ * can be NULL, in which case one is allocated.
+ *--------------------------------------------------------------------------*/
+
+static HYPRE_Real
+hypre_MGRCoarseRelResidualNorm( hypre_ParCSRMatrix *A,
+                                hypre_ParVector    *f,
+                                hypre_ParVector    *u,
+                                hypre_ParVector    *work )
+{
+   HYPRE_Real  rhs_norm = hypre_sqrt(hypre_ParVectorInnerProd(f, f));
+   HYPRE_Real  resnorm;
+
+   if (work)
+   {
+      hypre_ParCSRMatrixMatvecOutOfPlace(-1.0, A, u, 1.0, f, work);
+      resnorm = hypre_sqrt(hypre_ParVectorInnerProd(work, work));
+   }
+   else
+   {
+      work = hypre_ParVectorCloneDeep_v2(f, hypre_ParVectorMemoryLocation(f));
+      hypre_ParCSRMatrixMatvec(-1.0, A, u, 1.0, work);
+      resnorm = hypre_sqrt(hypre_ParVectorInnerProd(work, work));
+      hypre_ParVectorDestroy(work);
+   }
+
+   return rhs_norm > 0.0 ? resnorm / rhs_norm : resnorm;
+}
+
 HYPRE_Int
 hypre_MGRSolve( void               *mgr_vdata,
                 hypre_ParCSRMatrix *A,
@@ -76,14 +119,9 @@ hypre_MGRSolve( void               *mgr_vdata,
       }
       else
       {
-         hypre_ParVector *cg_residual = hypre_ParVectorCloneDeep_v2(f,
-                                       hypre_ParVectorMemoryLocation(f));
-         rhs_norm = hypre_sqrt(hypre_ParVectorInnerProd(f, f));
-         hypre_ParCSRMatrixMatvec(-1.0, A, u, 1.0, cg_residual);
-         resnorm = hypre_sqrt(hypre_ParVectorInnerProd(cg_residual, cg_residual));
-         rel_resnorm = rhs_norm > 0.0 ? resnorm / rhs_norm : resnorm;
          iter = 1;
-         hypre_ParVectorDestroy(cg_residual);
+         rel_resnorm = hypre_MGRCoarseResidualNeeded(mgr_data) ?
+                       hypre_MGRCoarseRelResidualNorm(A, f, u, NULL) : 0.0;
       }
       mgr_data->cg_convergence_factor = rel_resnorm;
       (mgr_data -> num_iterations) = iter;
@@ -996,17 +1034,11 @@ hypre_MGRCycle( void              *mgr_vdata,
                             convergence_factor_cg);
             }
          }
-         else if ((print_level & HYPRE_MGR_PRINT_INFO_SOLVE) ||
-                  mgr_data->cg_print_level > 0 || mgr_data->logging > 0)
+         else if (hypre_MGRCoarseResidualNeeded(mgr_data))
          {
-            HYPRE_Real cg_rhs_norm = hypre_sqrt(hypre_ParVectorInnerProd(F_array[level],
-                                                F_array[level]));
             /* Vtemp already has the coarse local size and sufficient storage. */
-            hypre_ParCSRMatrixMatvecOutOfPlace(-1.0, RAP, U_array[level], 1.0,
-                                             F_array[level], Vtemp);
-            HYPRE_Real cg_resnorm = hypre_sqrt(hypre_ParVectorInnerProd(Vtemp, Vtemp));
-            mgr_data->cg_convergence_factor = cg_rhs_norm > 0.0 ?
-                                              cg_resnorm / cg_rhs_norm : cg_resnorm;
+            (mgr_data -> cg_convergence_factor) =
+               hypre_MGRCoarseRelResidualNorm(RAP, F_array[level], U_array[level], Vtemp);
          }
 
          /* Error checking */

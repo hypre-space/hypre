@@ -28,9 +28,7 @@ hypre_MGRCreate(void)
 
    mgr_data = hypre_CTAlloc(hypre_ParMGRData,  1, HYPRE_MEMORY_HOST);
 
-   hypre_SolverSetup(&mgr_data->base) = (HYPRE_PtrToSolverFcn) hypre_MGRSetup;
-   hypre_SolverSolve(&mgr_data->base) = (HYPRE_PtrToSolverFcn) hypre_MGRSolve;
-   hypre_SolverDestroy(&mgr_data->base) = (HYPRE_PtrToDestroyFcn) hypre_MGRDestroy;
+   hypre_SolverSetCallbacks(&mgr_data->base, hypre_MGRSetup, hypre_MGRSolve, hypre_MGRDestroy);
 
    /* block data */
    (mgr_data -> block_size) = 1;
@@ -153,8 +151,7 @@ hypre_MGRCreate(void)
 
    (mgr_data -> GSElimData) = NULL;
 
-   /* PCD coarse grid correction data is allocated up front and stays inert
-    * until the user supplies the pressure operators; owned by this MGR. */
+   /* PCD coarse grid correction data: inert until operators are set */
    (mgr_data -> pcd_data) = (hypre_MGRPCDData *) hypre_MGRPCDCreate();
 
    return (void *) mgr_data;
@@ -162,8 +159,8 @@ hypre_MGRCreate(void)
 
 /*--------------------------------------------------------------------------
  * This function performs two tasks:
- *   1) Destroy the owned coarse solver, or detach PCD while retaining its
- *      MGR-owned configuration for use after an explicit solver is cleared.
+ *   1) Destroy coarse grid solver if MGR owns it. PCD is only detached, since
+ *      its configuration lives as long as MGR.
  *   2) Clear MGR's coarse grid solver ownership/bookkeeping.
  *--------------------------------------------------------------------------*/
 
@@ -177,7 +174,7 @@ hypre_MGRReleaseCoarseGridSolver( void *mgr_vdata )
       if ((mgr_data -> coarse_grid_solver_owner) == HYPRE_MGR_SOLVER_OWNER_INTERNAL &&
           (void *) mgr_data->coarse_grid_solver != (void *) mgr_data->pcd_data)
       {
-         HYPRE_SolverDestroy(mgr_data->coarse_grid_solver);
+         hypre_BoomerAMGDestroy((mgr_data -> coarse_grid_solver));
       }
       (mgr_data -> coarse_grid_solver) = NULL;
    }
@@ -699,12 +696,9 @@ hypre_MGRCleanupSolvers( void *mgr_vdata )
 
    hypre_MGRReleaseCoarseGridSolver(mgr_data);
 
-   /* PCD configuration is owned by MGR even while an explicit solver overrides it. */
-   if ((mgr_data -> pcd_data))
-   {
-      HYPRE_SolverDestroy((HYPRE_Solver) (mgr_data -> pcd_data));
-      (mgr_data -> pcd_data) = NULL;
-   }
+   /* PCD data is owned by MGR, even when not installed as the coarse solver */
+   hypre_MGRPCDDestroy((mgr_data -> pcd_data));
+   (mgr_data -> pcd_data) = NULL;
 
    if ((mgr_data -> aff_solver))
    {
@@ -2797,23 +2791,16 @@ hypre_MGRSetCoarseSolver( void        *mgr_vdata,
 {
    hypre_ParMGRData *mgr_data = (hypre_ParMGRData*) mgr_vdata;
 
+   /* Releasing restores the default coarse solver */
    hypre_MGRReleaseCoarseGridSolver(mgr_data);
-   if (!coarse_grid_solver && mgr_data->pcd_data &&
-       mgr_data->pcd_data->Fp && mgr_data->pcd_data->Ap && mgr_data->pcd_data->Mp)
+   if (coarse_grid_solver || coarse_grid_solver_setup || coarse_grid_solver_solve)
    {
-      coarse_grid_solver = mgr_data->pcd_data;
-      coarse_grid_solver_setup =
-         (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_SolverSetup(&mgr_data->pcd_data->base);
-      coarse_grid_solver_solve =
-         (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_SolverSolve(&mgr_data->pcd_data->base);
+      (mgr_data -> coarse_grid_solver_solve) = coarse_grid_solver_solve;
+      (mgr_data -> coarse_grid_solver_setup) = coarse_grid_solver_setup;
+      (mgr_data -> coarse_grid_solver)       = (HYPRE_Solver) coarse_grid_solver;
+      (mgr_data -> coarse_grid_solver_owner) = HYPRE_MGR_SOLVER_OWNER_USER;
+      (mgr_data -> use_default_cgrid_solver) = 0;
    }
-   (mgr_data -> coarse_grid_solver_solve) = coarse_grid_solver_solve;
-   (mgr_data -> coarse_grid_solver_setup) = coarse_grid_solver_setup;
-   (mgr_data -> coarse_grid_solver)       = (HYPRE_Solver) coarse_grid_solver;
-   (mgr_data -> coarse_grid_solver_owner) = !coarse_grid_solver ? HYPRE_MGR_SOLVER_OWNER_NONE :
-                                          (coarse_grid_solver == (void *) mgr_data->pcd_data ?
-                                           HYPRE_MGR_SOLVER_OWNER_INTERNAL : HYPRE_MGR_SOLVER_OWNER_USER);
-   (mgr_data -> use_default_cgrid_solver) = !coarse_grid_solver;
    (mgr_data -> cg_convergence_factor) = 0.0;
 
    return hypre_error_flag;

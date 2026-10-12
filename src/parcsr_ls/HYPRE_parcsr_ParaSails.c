@@ -79,10 +79,8 @@ HYPRE_ParCSRParaSailsCreate( MPI_Comm comm, HYPRE_Solver *solver )
       return hypre_error_flag;
    }
 
-   hypre_SolverSetup(&secret->base) = (HYPRE_PtrToSolverFcn) HYPRE_ParCSRParaSailsSetup;
-   hypre_SolverSolve(&secret->base) = (HYPRE_PtrToSolverFcn) HYPRE_ParCSRParaSailsSolve;
-   hypre_SolverDestroy(&secret->base) = (HYPRE_PtrToDestroyFcn) HYPRE_ParCSRParaSailsDestroy;
-   hypre_SolverResetIsSetup(&secret->base);
+   hypre_SolverSetCallbacks(&secret->base, HYPRE_ParCSRParaSailsSetup, HYPRE_ParCSRParaSailsSolve,
+                            HYPRE_ParCSRParaSailsDestroy);
 
    secret->sym     = 1;
    secret->thresh  = 0.1;
@@ -434,10 +432,8 @@ HYPRE_ParaSailsCreate( MPI_Comm comm, HYPRE_Solver *solver )
       return hypre_error_flag;
    }
 
-   hypre_SolverSetup(&secret->base) = (HYPRE_PtrToSolverFcn) HYPRE_ParaSailsSetup;
-   hypre_SolverSolve(&secret->base) = (HYPRE_PtrToSolverFcn) HYPRE_ParaSailsSolve;
-   hypre_SolverDestroy(&secret->base) = (HYPRE_PtrToDestroyFcn) HYPRE_ParaSailsDestroy;
-   hypre_SolverResetIsSetup(&secret->base);
+   hypre_SolverSetCallbacks(&secret->base, HYPRE_ParaSailsSetup, HYPRE_ParaSailsSolve,
+                            HYPRE_ParaSailsDestroy);
 
    secret->sym     = 1;
    secret->thresh  = 0.1;

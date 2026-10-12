@@ -1433,7 +1433,7 @@ hypre_MGRSetup( void               *mgr_vdata,
    {
       /* Retain the user-provided fine-grid indices for subsequent setups. */
       HYPRE_BigInt *coarse_indexes = hypre_TAlloc(HYPRE_BigInt, reserved_coarse_size,
-                                                 HYPRE_MEMORY_HOST);
+                                                  HYPRE_MEMORY_HOST);
       ilower = hypre_ParCSRMatrixFirstRowIndex(A_array[num_c_levels]);
       for (i = 0; i < reserved_coarse_size; i++)
       {

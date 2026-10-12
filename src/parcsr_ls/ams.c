@@ -888,9 +888,7 @@ void * hypre_AMSCreate(void)
 
    ams_data = hypre_CTAlloc(hypre_AMSData,  1, HYPRE_MEMORY_HOST);
 
-   hypre_SolverSetup(&ams_data->base) = (HYPRE_PtrToSolverFcn) hypre_AMSSetup;
-   hypre_SolverSolve(&ams_data->base) = (HYPRE_PtrToSolverFcn) hypre_AMSSolve;
-   hypre_SolverDestroy(&ams_data->base) = (HYPRE_PtrToDestroyFcn) hypre_AMSDestroy;
+   hypre_SolverSetCallbacks(&ams_data->base, hypre_AMSSetup, hypre_AMSSolve, hypre_AMSDestroy);
 
    /* Default parameters */
 

@@ -344,7 +344,7 @@ hypre_MGRSetupStats(void *mgr_vdata)
    {
       /* A non-AMG coarse solver still contributes its coarse operator. */
       num_sublevels_amg[coarsest_mgr_level] = 1;
-      coarse_solver_label = coarse_solver == (HYPRE_Solver) mgr_data->pcd_data ?
+      coarse_solver_label = (void *) coarse_solver == (void *) mgr_data->pcd_data ?
                             "\t( PCD )" : "\t( coarse solver )";
    }
    num_levels_total = num_levels_mgr + num_sublevels_amg[coarsest_mgr_level];
@@ -396,10 +396,16 @@ hypre_MGRSetupStats(void *mgr_vdata)
       hypre_printf("\n");
       hypre_printf("MGR SETUP PARAMETERS:\n\n");
       hypre_printf("        MGR num levels = %d\n", num_levels_mgr);
-      hypre_printf(coarse_amg_solver ? " coarse AMG num levels = %d\n" :
-                   " coarse solver levels = %d\n", num_sublevels_amg[coarsest_mgr_level]);
+      if (coarse_amg_solver)
+      {
+         hypre_printf(" coarse AMG num levels = %d\n", num_sublevels_amg[coarsest_mgr_level]);
+      }
+      else
+      {
+         hypre_printf(" coarse solver levels = %d\n", num_sublevels_amg[coarsest_mgr_level]);
+      }
       hypre_printf("      Total num levels = %d\n\n", num_levels_total);
-      if (mgr_data->pcd_data && (void *) coarse_solver == (void *) mgr_data->pcd_data)
+      if ((void *) coarse_solver == (void *) mgr_data->pcd_data)
       {
          hypre_MGRPCDData *pcd = mgr_data->pcd_data;
          hypre_printf(" PCD: Schur sign = %d, apply order = %d, Ap solver = %s, Mp inverse = %s\n\n",

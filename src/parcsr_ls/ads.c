@@ -49,9 +49,7 @@ void * hypre_ADSCreate(void)
 
    ads_data = hypre_CTAlloc(hypre_ADSData, 1, HYPRE_MEMORY_HOST);
 
-   hypre_SolverSetup(&ads_data->base) = (HYPRE_PtrToSolverFcn) hypre_ADSSetup;
-   hypre_SolverSolve(&ads_data->base) = (HYPRE_PtrToSolverFcn) hypre_ADSSolve;
-   hypre_SolverDestroy(&ads_data->base) = (HYPRE_PtrToDestroyFcn) hypre_ADSDestroy;
+   hypre_SolverSetCallbacks(&ads_data->base, hypre_ADSSetup, hypre_ADSSolve, hypre_ADSDestroy);
 
    /* Default parameters */
 

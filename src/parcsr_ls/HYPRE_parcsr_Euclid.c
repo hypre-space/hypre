@@ -135,9 +135,7 @@ HYPRE_EuclidCreate( MPI_Comm comm,
     * create and return a Euclid object
     *-----------------------------------------------------------*/
    Euclid_dhCreate(&eu); HYPRE_EUCLID_ERRCHKA;
-   hypre_SolverSetup(&eu->base) = (HYPRE_PtrToSolverFcn) HYPRE_EuclidSetup;
-   hypre_SolverSolve(&eu->base) = (HYPRE_PtrToSolverFcn) HYPRE_EuclidSolve;
-   hypre_SolverDestroy(&eu->base) = (HYPRE_PtrToDestroyFcn) HYPRE_EuclidDestroy;
+   hypre_SolverSetCallbacks(&eu->base, HYPRE_EuclidSetup, HYPRE_EuclidSolve, HYPRE_EuclidDestroy);
    *solver = (HYPRE_Solver) eu;
 
    END_FUNC_VAL(0)

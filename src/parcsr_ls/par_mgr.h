@@ -12,10 +12,10 @@
  * hypre_MGRPCDData
  *
  * Internal data for MGR's PCD (pressure convection-diffusion) coarse grid
- * correction, created by hypre_MGRCreate and owned/destroyed by the parent
- * MGR solver. It stays inert until the user supplies the pressure operators
- * via HYPRE_MGRPCDSetOperators. Its configuration is retained while an explicit
- * coarse solver takes precedence and is restored when that solver is cleared.
+ * correction. It is created by hypre_MGRCreate and destroyed with the parent
+ * MGR solver, and stays inert until the user supplies the pressure operators
+ * via HYPRE_MGRPCDSetOperators, which installs it as the coarse solver. Setting
+ * another coarse solver afterwards replaces it.
  *
  * Approximates the action of the inverse of MGR's coarse grid matrix
  * (a Schur complement approximation for incompressible Navier-Stokes
@@ -33,9 +33,9 @@
  * The Ap^{-1} and Mp^{-1} actions are pluggable: users may inject arbitrary
  * (caller-owned) solver objects via HYPRE_MGRPCDSetApSolver and
  * HYPRE_MGRPCDSetMpSolver. Injected solvers are set up on the
- * corresponding operator unless their base hypre_Solver setup-reuse flag is
- * raised, which lets callers preserve, e.g., the Ap AMG hierarchy across
- * MGR rebuilds. Defaults when not injected: BoomerAMG for Ap (owned) and a
+ * corresponding operator at every MGR setup, unless their base hypre_Solver
+ * setup-reuse flag is raised (hypre_SolverSetSetupReuse), as for other MGR
+ * solvers. Defaults when not injected: BoomerAMG for Ap (owned) and a
  * (lumped) mass diagonal scaling for Mp.
  *--------------------------------------------------------------------------*/
 
@@ -226,20 +226,22 @@ typedef struct
    hypre_ParAMGData    **GSElimData;
 
    /* PCD (pressure convection-diffusion) coarse grid correction data;
-    * created by hypre_MGRCreate, configured via HYPRE_MGRPCDSet*, owned by MGR */
+    * created by hypre_MGRCreate and configured via HYPRE_MGRPCDSet*. Never NULL;
+    * owned by MGR and destroyed with it. */
    hypre_MGRPCDData     *pcd_data;
 } hypre_ParMGRData;
 
-/* The base callback identifies AMG independently of the public wrapper passed
- * to SetCoarseSolver, including in mixed-precision builds. */
+/* Whether the installed coarse solver is BoomerAMG. MGR's own setup callback is
+ * checked, so that the user's solver object is never dereferenced. Both the
+ * internal and the public setup routines are recognized. */
 static inline HYPRE_Int
 hypre_MGRCoarseGridSolverIsAMG(const hypre_ParMGRData *mgr_data)
 {
-   const hypre_Solver *base = (const hypre_Solver *) mgr_data->coarse_grid_solver;
+   HYPRE_PtrToSolverFcn setup = (HYPRE_PtrToSolverFcn) mgr_data->coarse_grid_solver_setup;
 
-   return base &&
-          (hypre_SolverSetup(base) == (HYPRE_PtrToSolverFcn) hypre_BoomerAMGSetup ||
-           hypre_SolverSetup(base) == (HYPRE_PtrToSolverFcn) HYPRE_BoomerAMGSetup);
+   return mgr_data->coarse_grid_solver &&
+          (setup == (HYPRE_PtrToSolverFcn) hypre_BoomerAMGSetup ||
+           setup == (HYPRE_PtrToSolverFcn) HYPRE_BoomerAMGSetup);
 }
 
 /*--------------------------------------------------------------------------
