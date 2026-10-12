@@ -18,6 +18,8 @@
 
 typedef struct
 {
+   hypre_Solver base; /* Must be first */
+
    HYPRE_Real            tol;
    HYPRE_Real            a_tol;
    HYPRE_Real            cf_tol;
@@ -101,6 +103,10 @@ hypre_AMGHybridCreate( void )
    hypre_AMGHybridData *AMGhybrid_data;
 
    AMGhybrid_data = hypre_CTAlloc(hypre_AMGHybridData,  1, HYPRE_MEMORY_HOST);
+
+   hypre_SolverSetup(&AMGhybrid_data->base) = (HYPRE_PtrToSolverFcn) hypre_AMGHybridSetup;
+   hypre_SolverSolve(&AMGhybrid_data->base) = (HYPRE_PtrToSolverFcn) hypre_AMGHybridSolve;
+   hypre_SolverDestroy(&AMGhybrid_data->base) = (HYPRE_PtrToDestroyFcn) hypre_AMGHybridDestroy;
 
    (AMGhybrid_data -> time_index)  = hypre_InitializeTiming("AMGHybrid");
 

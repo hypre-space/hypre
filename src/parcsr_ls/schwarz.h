@@ -70,6 +70,9 @@
 
 typedef struct
 {
+   /* Base solver data structure (must be first) */
+   hypre_Solver base;
+
    /* Common parameters */
    HYPRE_Int      variant;
    HYPRE_Int      domain_type;

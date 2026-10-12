@@ -209,6 +209,12 @@ HYPRE_MGRPCDSetMassInvType( HYPRE_Solver solver,
    return ( hypre_MGRPCDSetMassInvType( (void *) solver, mass_inv_type ) );
 }
 
+HYPRE_Int
+HYPRE_MGRPCDSetSchurSign( HYPRE_Solver solver, HYPRE_Int schur_sign )
+{
+   return ( hypre_MGRPCDSetSchurSign( (void *) solver, schur_sign ) );
+}
+
 /*--------------------------------------------------------------------------
  * HYPRE_MGRSetCpointsByContiguousBlock
  *--------------------------------------------------------------------------*/

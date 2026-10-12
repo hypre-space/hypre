@@ -305,6 +305,7 @@ hypre_MGRSetupStats(void *mgr_vdata)
 
    HYPRE_Int                  max_length;
    char                      *coarse_dofs_str = NULL;
+   const char                *coarse_solver_label;
 
    HYPRE_Int                  coarsest_mgr_level;
    HYPRE_Int                  num_levels_total;
@@ -333,34 +334,18 @@ hypre_MGRSetupStats(void *mgr_vdata)
    num_sublevels_amg  = hypre_CTAlloc(HYPRE_Int, num_levels_mgr + 1, HYPRE_MEMORY_HOST);
 
    /* Check MGR's coarse level solver */
-   if ((HYPRE_PtrToParSolverFcn) hypre_ParMGRDataCoarseGridSolverSetup(mgr_data) ==
-       HYPRE_BoomerAMGSetup)
+   if (hypre_MGRCoarseGridSolverIsAMG(mgr_data))
    {
       coarse_amg_solver = (hypre_ParAMGData *) coarse_solver;
       num_sublevels_amg[coarsest_mgr_level] = hypre_ParAMGDataNumLevels(coarse_amg_solver);
+      coarse_solver_label = "\t( AMG )";
    }
-   else if ((HYPRE_PtrToParSolverFcn) hypre_ParMGRDataCoarseGridSolverSetup(mgr_data) ==
-            (HYPRE_PtrToParSolverFcn) hypre_ILUSetup ||
-            (HYPRE_PtrToParSolverFcn) hypre_ParMGRDataCoarseGridSolverSetup(mgr_data) ==
-            (HYPRE_PtrToParSolverFcn) HYPRE_ILUSetup)
-   {
-      num_sublevels_amg[coarsest_mgr_level] = 0;
-   }
-#ifdef HYPRE_USING_DSUPERLU
-   else if ((HYPRE_PtrToParSolverFcn) hypre_ParMGRDataCoarseGridSolverSetup(mgr_data) ==
-            (HYPRE_PtrToParSolverFcn) hypre_MGRDirectSolverSetup ||
-            (HYPRE_PtrToParSolverFcn) hypre_ParMGRDataCoarseGridSolverSetup(mgr_data) ==
-            (HYPRE_PtrToParSolverFcn) HYPRE_MGRDirectSolverSetup)
-   {
-      /* TODO (VPM): Set SuperLU solver specifics */
-      num_sublevels_amg[coarsest_mgr_level] = 0;
-   }
-#endif
    else
    {
-      hypre_TFree(num_sublevels_amg, HYPRE_MEMORY_HOST);
-      //hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Unknown coarsest level solver for MGR!\n");
-      return hypre_error_flag;
+      /* A non-AMG coarse solver still contributes its coarse operator. */
+      num_sublevels_amg[coarsest_mgr_level] = 1;
+      coarse_solver_label = coarse_solver == (HYPRE_Solver) mgr_data->pcd_data ?
+                            "\t( PCD )" : "\t( coarse solver )";
    }
    num_levels_total = num_levels_mgr + num_sublevels_amg[coarsest_mgr_level];
 
@@ -411,8 +396,17 @@ hypre_MGRSetupStats(void *mgr_vdata)
       hypre_printf("\n");
       hypre_printf("MGR SETUP PARAMETERS:\n\n");
       hypre_printf("        MGR num levels = %d\n", num_levels_mgr);
-      hypre_printf(" coarse AMG num levels = %d\n", num_sublevels_amg[coarsest_mgr_level]);
+      hypre_printf(coarse_amg_solver ? " coarse AMG num levels = %d\n" :
+                   " coarse solver levels = %d\n", num_sublevels_amg[coarsest_mgr_level]);
       hypre_printf("      Total num levels = %d\n\n", num_levels_total);
+      if (mgr_data->pcd_data && (void *) coarse_solver == (void *) mgr_data->pcd_data)
+      {
+         hypre_MGRPCDData *pcd = mgr_data->pcd_data;
+         hypre_printf(" PCD: Schur sign = %d, apply order = %d, Ap solver = %s, Mp inverse = %s\n\n",
+                      pcd->schur_sign, pcd->apply_order,
+                      pcd->ap_solver_owned ? "internal AMG" : "injected",
+                      pcd->mp_solver ? "injected" : (pcd->mass_inv_type ? "diagonal" : "lumped"));
+      }
 
       divisors[0] = 83 + max_length;
       //hypre_printf("\nMGR level options:\n\n");
@@ -471,7 +465,7 @@ hypre_MGRSetupStats(void *mgr_vdata)
       const char *msg[] = { "Full Operator Matrix Hierarchy Information:\n\n",
                             "MGR's coarsest level",
                             "\t( MGR )",
-                            "\t( AMG )"
+                            coarse_solver_label
                           };
 
       num_levels[0] = num_levels_mgr - 1;
@@ -519,7 +513,7 @@ hypre_MGRSetupStats(void *mgr_vdata)
       const char *msg[] = { "Full Prolongation Matrix Hierarchy Information:\n\n",
                             "MGR's coarsest level",
                             "\t( MGR )",
-                            "\t( AMG )"
+                            coarse_solver_label
                           };
 
       num_levels[0] = num_levels_mgr;
@@ -616,7 +610,7 @@ hypre_MGRSetupStats(void *mgr_vdata)
    /* Compute complexities at each MGR level */
    for (i = 0; i < num_levels_mgr + 1; i++)
    {
-      if (num_sublevels_amg[i] > 0)
+      if (num_sublevels_amg[i] > 0 && (i < num_levels_mgr || coarse_amg_solver))
       {
          if (i < num_levels_mgr)
          {

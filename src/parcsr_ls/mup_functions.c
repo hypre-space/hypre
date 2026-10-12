@@ -3211,6 +3211,15 @@ HYPRE_MGRPCDSetOperators( HYPRE_Solver solver, HYPRE_ParCSRMatrix Fp, HYPRE_ParC
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
+HYPRE_MGRPCDSetSchurSign( HYPRE_Solver solver, HYPRE_Int schur_sign )
+{
+   HYPRE_Precision precision = hypre_GlobalPrecision();
+   return HYPRE_MGRPCDSetSchurSign_pre( precision, solver, schur_sign );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
 HYPRE_MGRSetBlockJacobiBlockSize( HYPRE_Solver solver, HYPRE_Int blk_size )
 {
    HYPRE_Precision precision = hypre_GlobalPrecision();

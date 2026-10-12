@@ -242,7 +242,7 @@ hypre_MGRSetup( void               *mgr_vdata,
       }
 
       /* keep reserved coarse indexes to coarsest grid */
-      if (reserved_coarse_size > 0)
+      if (reserved_coarse_size > 0 && hypre_MGRCoarseGridSolverIsAMG(mgr_data))
       {
          HYPRE_BoomerAMGSetCPoints((mgr_data ->coarse_grid_solver), 25, reserved_coarse_size,
                                    reserved_coarse_indexes);
@@ -1397,33 +1397,6 @@ hypre_MGRSetup( void               *mgr_vdata,
    /* set pointer to last level matrix */
    (mgr_data -> num_coarse_levels) = num_c_levels;
 
-   /* Wire the PCD coarse grid correction when pressure operators have been
-    * provided (HYPRE_MGRPCDSetOperators) and the user has not
-    * installed an explicit coarse solver via HYPRE_MGRSetCoarseSolver. */
-   {
-      hypre_MGRPCDData *pcd = (mgr_data -> pcd_data);
-
-      if (pcd && (pcd -> Fp) && (pcd -> Ap) && (pcd -> Mp) &&
-          (use_default_cgrid_solver ||
-           (mgr_data -> coarse_grid_solver_solve) ==
-           (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_MGRPCDSolve))
-      {
-         (pcd -> print_level) = (mgr_data -> cg_print_level);
-         (mgr_data -> coarse_grid_solver)       = (HYPRE_Solver) pcd;
-         (mgr_data -> coarse_grid_solver_owner) = HYPRE_MGR_SOLVER_OWNER_NONE;
-         (mgr_data -> coarse_grid_solver_setup) =
-            (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_MGRPCDSetup;
-         (mgr_data -> coarse_grid_solver_solve) =
-            (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_MGRPCDSolve;
-         (mgr_data -> use_default_cgrid_solver) = 0;
-
-         /* Refresh the local copies used for the setup call below */
-         use_default_cgrid_solver = 0;
-         cgrid_solver_setup       = (mgr_data -> coarse_grid_solver_setup);
-         cgrid_solver_solve       = (mgr_data -> coarse_grid_solver_solve);
-      }
-   }
-
    /* setup default coarsest grid solver (BoomerAMG) */
    if (use_default_cgrid_solver)
    {
@@ -1455,16 +1428,21 @@ hypre_MGRSetup( void               *mgr_vdata,
    }
 
    /* keep reserved coarse indexes to coarsest grid */
-   if (reserved_coarse_size > 0 && lvl_to_keep_cpoints == 0)
+   if (reserved_coarse_size > 0 && lvl_to_keep_cpoints == 0 &&
+       hypre_MGRCoarseGridSolverIsAMG(mgr_data))
    {
+      /* Retain the user-provided fine-grid indices for subsequent setups. */
+      HYPRE_BigInt *coarse_indexes = hypre_TAlloc(HYPRE_BigInt, reserved_coarse_size,
+                                                 HYPRE_MEMORY_HOST);
       ilower = hypre_ParCSRMatrixFirstRowIndex(A_array[num_c_levels]);
       for (i = 0; i < reserved_coarse_size; i++)
       {
-         reserved_coarse_indexes[i] = (HYPRE_BigInt) (reserved_Cpoint_local_indexes[i] + ilower);
+         coarse_indexes[i] = (HYPRE_BigInt) reserved_Cpoint_local_indexes[i] + ilower;
       }
       HYPRE_BoomerAMGSetCPoints((mgr_data ->coarse_grid_solver),
                                 25, reserved_coarse_size,
-                                reserved_coarse_indexes);
+                                coarse_indexes);
+      hypre_TFree(coarse_indexes, HYPRE_MEMORY_HOST);
    }
 
    /* Setup coarse grid solver */

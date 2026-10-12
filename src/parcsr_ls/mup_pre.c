@@ -6406,6 +6406,24 @@ HYPRE_MGRPCDSetOperators_pre( HYPRE_Precision precision, HYPRE_Solver solver, HY
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
+HYPRE_MGRPCDSetSchurSign_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_Int schur_sign )
+{
+   switch (precision)
+   {
+      case HYPRE_REAL_SINGLE:
+         return HYPRE_MGRPCDSetSchurSign_flt( solver, schur_sign );
+      case HYPRE_REAL_DOUBLE:
+         return HYPRE_MGRPCDSetSchurSign_dbl( solver, schur_sign );
+      case HYPRE_REAL_LONGDOUBLE:
+         return HYPRE_MGRPCDSetSchurSign_long_dbl( solver, schur_sign );
+      default:
+         { HYPRE_Int value = 0; hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Unknown solver precision"); return value; }
+   }
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
 HYPRE_MGRSetBlockJacobiBlockSize_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_Int blk_size )
 {
    switch (precision)

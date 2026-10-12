@@ -120,6 +120,7 @@ HYPRE_Int Ul_timer;
 
 typedef struct
 {
+  hypre_Solver base; /* Must be first */
 
   /* Input parameters */
   MPI_Comm               comm;

@@ -1195,6 +1195,10 @@ hypre_SchwarzCreate( void )
 
    schwarz_data = hypre_CTAlloc(hypre_SchwarzData, 1, HYPRE_MEMORY_HOST);
 
+   hypre_SolverSetup(&schwarz_data->base) = (HYPRE_PtrToSolverFcn) hypre_SchwarzSetup;
+   hypre_SolverSolve(&schwarz_data->base) = (HYPRE_PtrToSolverFcn) hypre_SchwarzSolve;
+   hypre_SolverDestroy(&schwarz_data->base) = (HYPRE_PtrToDestroyFcn) hypre_SchwarzDestroy;
+
    hypre_SchwarzSetVariant(schwarz_data, variant);
    hypre_SchwarzSetDomainType(schwarz_data, domain_type);
    hypre_SchwarzSetOverlap(schwarz_data, overlap);

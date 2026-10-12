@@ -14,14 +14,17 @@
  * Internal data for MGR's PCD (pressure convection-diffusion) coarse grid
  * correction, created by hypre_MGRCreate and owned/destroyed by the parent
  * MGR solver. It stays inert until the user supplies the pressure operators
- * via HYPRE_MGRPCDSetOperators.
+ * via HYPRE_MGRPCDSetOperators. Its configuration is retained while an explicit
+ * coarse solver takes precedence and is restored when that solver is cleared.
  *
  * Approximates the action of the inverse of MGR's coarse grid matrix
  * (a Schur complement approximation for incompressible Navier-Stokes
  * systems reduced onto the pressure unknowns) by
  *
- *    S^{-1} ~ Mp^{-1} Fp Ap^{-1}     (apply_order = 0, default)
- *    S^{-1} ~ Ap^{-1} Fp Mp^{-1}     (apply_order = 1)
+ *    S^{-1} ~ schur_sign * Mp^{-1} Fp Ap^{-1}     (apply_order = 0, default)
+ *    S^{-1} ~ schur_sign * Ap^{-1} Fp Mp^{-1}     (apply_order = 1)
+ *
+ * The default sign is -1 for the negative Schur complement of [F B^T; B 0].
  *
  * where Ap, Fp, and Mp are the pressure Laplacian, convection-diffusion,
  * and mass matrices supplied by the user on the same parallel partitioning
@@ -51,7 +54,7 @@ typedef struct
    HYPRE_Int            apply_order;     /* see above */
    HYPRE_Int            mass_inv_type;   /* internal Mp^{-1} when no solver is
                                             injected. 0: lumped; 1: diag(Mp) */
-   HYPRE_Int            print_level;
+   HYPRE_Int            schur_sign;      /* -1 (default) or +1 */
 
    /* Ap solver: injected (not owned) or internal default BoomerAMG (owned) */
    HYPRE_Solver         ap_solver;
@@ -70,12 +73,6 @@ typedef struct
    hypre_ParVector     *r_work;
    hypre_ParVector     *z_work;
    hypre_ParVector     *w_work;
-
-   /* Operators the internal data was last set up with. Setup is skipped for
-    * internal components whose operator pointer is unchanged (Fp typically
-    * changes every nonlinear iteration while Ap and Mp are constant). */
-   hypre_ParCSRMatrix  *ap_setup_mat;
-   hypre_ParCSRMatrix  *mp_setup_mat;
 } hypre_MGRPCDData;
 
 /*--------------------------------------------------------------------------
@@ -84,6 +81,9 @@ typedef struct
 
 typedef struct
 {
+   /* Base solver data structure (must be first) */
+   hypre_Solver         base;
+
    /* block data */
    HYPRE_Int             block_size;
    HYPRE_Int            *block_num_coarse_indexes;
@@ -229,6 +229,18 @@ typedef struct
     * created by hypre_MGRCreate, configured via HYPRE_MGRPCDSet*, owned by MGR */
    hypre_MGRPCDData     *pcd_data;
 } hypre_ParMGRData;
+
+/* The base callback identifies AMG independently of the public wrapper passed
+ * to SetCoarseSolver, including in mixed-precision builds. */
+static inline HYPRE_Int
+hypre_MGRCoarseGridSolverIsAMG(const hypre_ParMGRData *mgr_data)
+{
+   const hypre_Solver *base = (const hypre_Solver *) mgr_data->coarse_grid_solver;
+
+   return base &&
+          (hypre_SolverSetup(base) == (HYPRE_PtrToSolverFcn) hypre_BoomerAMGSetup ||
+           hypre_SolverSetup(base) == (HYPRE_PtrToSolverFcn) HYPRE_BoomerAMGSetup);
+}
 
 /*--------------------------------------------------------------------------
  * hypre_MGRRelaxData

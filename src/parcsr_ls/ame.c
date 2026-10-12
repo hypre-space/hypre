@@ -26,6 +26,9 @@ void * hypre_AMECreate(void)
 
    ame_data = hypre_CTAlloc(hypre_AMEData,  1, HYPRE_MEMORY_HOST);
 
+   /* AME uses an eigenproblem interface, not the base linear-solver callbacks. */
+   hypre_SolverDestroy(&ame_data->base) = (HYPRE_PtrToDestroyFcn) hypre_AMEDestroy;
+
    /* Default parameters */
 
    ame_data -> block_size = 1;  /* compute 1 eigenvector */

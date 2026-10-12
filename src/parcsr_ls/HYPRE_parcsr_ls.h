@@ -406,6 +406,13 @@ HYPRE_Int HYPRE_BoomerAMGSetMeasureType(HYPRE_Solver solver,
                                         HYPRE_Int    measure_type);
 
 HYPRE_Int HYPRE_BoomerAMGGetMeasureType ( HYPRE_Solver solver, HYPRE_Int *measure_type );
+
+/**
+ * (Optional) Controls hierarchy setup. The default value 1 builds the hierarchy.
+ * Value 0 skips setup and reuses a previously built hierarchy. Use 0 only after
+ * successful setup while the operator values and partitioning remain unchanged;
+ * restore 1 before setting up a changed operator.
+ **/
 HYPRE_Int HYPRE_BoomerAMGSetSetupType ( HYPRE_Solver solver, HYPRE_Int setup_type );
 
 /**
@@ -4929,6 +4936,8 @@ HYPRE_Int HYPRE_MGRBuildAff(HYPRE_ParCSRMatrix A,
  * (Optional) Set the coarse grid solver.
  * Currently uses BoomerAMG.
  * The default, if not set, is BoomerAMG with default options.
+ * Passing a NULL coarse solver clears the explicit solver and restores PCD
+ * if its operators are configured, or the default BoomerAMG otherwise.
  *
  * @param solver [IN] MGR solver/preconditioner object
  * @param coarse_grid_solver_solve [IN] solve routine for BoomerAMG
@@ -5150,12 +5159,18 @@ HYPRE_MGRSetGlobalSmootherAtLevel( HYPRE_Solver  solver,
  *
  * PCD approximates the inverse of MGR's coarse grid matrix (a Schur
  * complement approximation for incompressible Navier-Stokes systems reduced
- * onto the pressure unknowns) by \f$ S^{-1} \approx M_p^{-1} F_p A_p^{-1} \f$
- * (see \e HYPRE_MGRPCDSetApplyOrder), applied in residual-correction
- * form. The matrices are not owned by MGR and must remain valid through setup
- * and solve; they must be distributed according to MGR's coarse grid
- * partitioning. An explicit coarse solver installed via
- * \e HYPRE_MGRSetCoarseSolver takes precedence over PCD.
+ * onto the pressure unknowns) by \f$ S^{-1} \approx -M_p^{-1} F_p A_p^{-1} \f$
+ * (see \e HYPRE_MGRPCDSetApplyOrder and \e HYPRE_MGRPCDSetSchurSign),
+ * applied as a linear preconditioner with zero initial correction. The matrices
+ * are not owned by MGR and must remain valid through setup and solve. They
+ * must follow MGR's coarse grid partitioning, including matching column
+ * partitions and memory locations.
+ * Setup rebuilds internally owned components even when matrix addresses are
+ * unchanged. Passing all three operators as NULL disables PCD and restores
+ * the default coarse solver unless an explicit coarse solver is installed.
+ * An explicit coarse solver installed via
+ * \e HYPRE_MGRSetCoarseSolver takes precedence over PCD. PCD configuration
+ * is retained while overridden and becomes active when that solver is cleared.
  *
  * @param solver [IN] MGR solver/preconditioner object.
  * @param Fp [IN] pressure convection-diffusion matrix
@@ -5172,6 +5187,13 @@ HYPRE_Int HYPRE_MGRPCDSetOperators( HYPRE_Solver solver,
  * (Optional) Set a caller-owned solver for the pressure Laplacian
  * (\f$A_p\f$) solves of the PCD coarse grid correction. When not set,
  * an internal BoomerAMG hierarchy with default options is used (single V-cycle).
+ * Injected solvers must embed hypre_Solver as their first member. Their setup
+ * callback is called at every MGR setup; hierarchy reuse is controlled by the
+ * injected solver's own options. For an injected BoomerAMG solver and unchanged
+ * Ap, call HYPRE_BoomerAMGSetSetupType(ap_solver, 0) after its first successful
+ * setup to retain the hierarchy across MGR setups. Restore setup type 1 before
+ * setting up a changed Ap. The internal default Ap solver is rebuilt each time.
+ * Passing NULL restores the internal default at the next setup.
  *
  * @param solver [IN] MGR solver/preconditioner object.
  * @param ap_solver [IN] solver object (caller-owned).
@@ -5182,7 +5204,7 @@ HYPRE_Int HYPRE_MGRPCDSetApSolver( HYPRE_Solver solver,
 /**
  * (Optional) Set a caller-owned solver for the pressure mass matrix
  * (\f$M_p\f$) solves of the PCD coarse grid correction, with the same
- * setup-reuse semantics as \e HYPRE_MGRPCDSetApSolver. When absent,
+ * setup semantics as \e HYPRE_MGRPCDSetApSolver. When absent,
  * a (lumped) mass diagonal scaling is used (see
  * \e HYPRE_MGRPCDSetMassInvType).
  *
@@ -5195,8 +5217,10 @@ HYPRE_Int HYPRE_MGRPCDSetMpSolver( HYPRE_Solver solver,
 /**
  * (Optional) Set the application order of the PCD coarse grid correction:
  *
- *    - 0 : \f$ u \mathrel{+}= M_p^{-1} F_p A_p^{-1} (f - A u) \f$ (default)
- *    - 1 : \f$ u \mathrel{+}= A_p^{-1} F_p M_p^{-1} (f - A u) \f$
+ *    - 0 : \f$ u = s M_p^{-1} F_p A_p^{-1} f \f$ (default)
+ *    - 1 : \f$ u = s A_p^{-1} F_p M_p^{-1} f \f$
+ *
+ * The sign \f$s\f$ is set by \e HYPRE_MGRPCDSetSchurSign.
  **/
 HYPRE_Int HYPRE_MGRPCDSetApplyOrder( HYPRE_Solver solver,
                                      HYPRE_Int apply_order );
@@ -5212,6 +5236,14 @@ HYPRE_Int HYPRE_MGRPCDSetMassInvType( HYPRE_Solver solver,
                                       HYPRE_Int mass_inv_type );
 
 /**
+ * Set the Schur complement sign convention for PCD: -1 (default) or +1.
+ * Positive pressure operators require -1 for the negative Schur complement of
+ * \f$ \begin{bmatrix} F & B^T \\ B & 0 \end{bmatrix} \f$. Use +1
+ * when the coarse operator follows the positive Schur complement convention.
+ **/
+HYPRE_Int HYPRE_MGRPCDSetSchurSign( HYPRE_Solver solver, HYPRE_Int schur_sign );
+
+/**
  * (Optional) Return the number of MGR iterations.
  **/
 HYPRE_Int
@@ -5220,6 +5252,9 @@ HYPRE_MGRGetNumIterations( HYPRE_Solver solver,
 
 /**
  * (Optional) Return the relative residual for the coarse level system.
+ * For multilevel MGR with a non-AMG coarse solver, this is computed only when
+ * MGR solve printing, coarse solver printing, or logging is enabled; it is
+ * zero otherwise.
  **/
 HYPRE_Int
 HYPRE_MGRGetCoarseGridConvergenceFactor( HYPRE_Solver solver,

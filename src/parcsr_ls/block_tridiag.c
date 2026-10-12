@@ -25,6 +25,10 @@ void *hypre_BlockTridiagCreate(void)
 {
    hypre_BlockTridiagData *b_data;
    b_data = hypre_CTAlloc(hypre_BlockTridiagData,  1, HYPRE_MEMORY_HOST);
+
+   hypre_SolverSetup(&b_data->base) = (HYPRE_PtrToSolverFcn) hypre_BlockTridiagSetup;
+   hypre_SolverSolve(&b_data->base) = (HYPRE_PtrToSolverFcn) hypre_BlockTridiagSolve;
+   hypre_SolverDestroy(&b_data->base) = (HYPRE_PtrToDestroyFcn) hypre_BlockTridiagDestroy;
    b_data->threshold = 0.0;
    b_data->num_sweeps = 1;
    b_data->relax_type = 6;

@@ -3568,6 +3568,10 @@ hypre_NSHCreate( void )
 
    nsh_data = hypre_CTAlloc(hypre_ParNSHData,  1, HYPRE_MEMORY_HOST);
 
+   hypre_SolverSetup(&nsh_data->base) = (HYPRE_PtrToSolverFcn) hypre_NSHSetup;
+   hypre_SolverSolve(&nsh_data->base) = (HYPRE_PtrToSolverFcn) hypre_NSHSolve;
+   hypre_SolverDestroy(&nsh_data->base) = (HYPRE_PtrToDestroyFcn) hypre_NSHDestroy;
+
    /* general data */
    hypre_ParNSHDataMatA(nsh_data)                  = NULL;
    hypre_ParNSHDataMatM(nsh_data)                  = NULL;

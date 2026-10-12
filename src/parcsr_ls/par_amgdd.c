@@ -22,6 +22,10 @@ hypre_BoomerAMGDDCreate( void )
 {
    hypre_ParAMGDDData  *amgdd_data = hypre_CTAlloc(hypre_ParAMGDDData, 1, HYPRE_MEMORY_HOST);
 
+   hypre_SolverSetup(&amgdd_data->base) = (HYPRE_PtrToSolverFcn) hypre_BoomerAMGDDSetup;
+   hypre_SolverSolve(&amgdd_data->base) = (HYPRE_PtrToSolverFcn) hypre_BoomerAMGDDSolve;
+   hypre_SolverDestroy(&amgdd_data->base) = (HYPRE_PtrToDestroyFcn) hypre_BoomerAMGDDDestroy;
+
    hypre_ParAMGDDDataAMG(amgdd_data) = (hypre_ParAMGData*) hypre_BoomerAMGCreate();
 
    hypre_ParAMGDDDataFACNumCycles(amgdd_data)   = 2;

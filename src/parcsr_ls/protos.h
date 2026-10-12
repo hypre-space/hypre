@@ -1599,6 +1599,7 @@ HYPRE_Int hypre_MGRPCDSetApSolver( void *mgr_vdata, HYPRE_Solver ap_solver );
 HYPRE_Int hypre_MGRPCDSetMpSolver( void *mgr_vdata, HYPRE_Solver mp_solver );
 HYPRE_Int hypre_MGRPCDSetApplyOrder( void *mgr_vdata, HYPRE_Int apply_order );
 HYPRE_Int hypre_MGRPCDSetMassInvType( void *mgr_vdata, HYPRE_Int mass_inv_type );
+HYPRE_Int hypre_MGRPCDSetSchurSign( void *mgr_vdata, HYPRE_Int schur_sign );
 
 /* par_mgr_interp.c */
 HYPRE_Int hypre_MGRBuildInterp( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF,

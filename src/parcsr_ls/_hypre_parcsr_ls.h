@@ -809,6 +809,9 @@ typedef struct
 
 typedef struct
 {
+   /* Base solver data structure (must be first) */
+   hypre_Solver base;
+
    /* The underlying AMG hierarchy */
    hypre_ParAMGData          *amg_data;
 
@@ -953,6 +956,9 @@ typedef struct hypre_ParFSAIData_struct
  *--------------------------------------------------------------------------*/
 typedef struct
 {
+   /* Base solver data structure (must be first) */
+   hypre_Solver base;
+
    /* Space dimension (2 or 3) */
    HYPRE_Int dim;
 
@@ -1491,6 +1497,9 @@ typedef struct hypre_ParILUData_struct
 
 typedef struct hypre_ParNSHData_struct
 {
+   /* Base solver data structure (must be first) */
+   hypre_Solver base;
+
    /* solver information */
    HYPRE_Int              global_solver;
    hypre_ParCSRMatrix    *matA;
@@ -1628,6 +1637,9 @@ typedef struct hypre_ParNSHData_struct
 
 typedef struct
 {
+   /* Base solver data structure (must be first) */
+   hypre_Solver base;
+
    /* Common parameters */
    HYPRE_Int      variant;
    HYPRE_Int      domain_type;
@@ -3331,6 +3343,7 @@ HYPRE_Int hypre_MGRPCDSetApSolver( void *mgr_vdata, HYPRE_Solver ap_solver );
 HYPRE_Int hypre_MGRPCDSetMpSolver( void *mgr_vdata, HYPRE_Solver mp_solver );
 HYPRE_Int hypre_MGRPCDSetApplyOrder( void *mgr_vdata, HYPRE_Int apply_order );
 HYPRE_Int hypre_MGRPCDSetMassInvType( void *mgr_vdata, HYPRE_Int mass_inv_type );
+HYPRE_Int hypre_MGRPCDSetSchurSign( void *mgr_vdata, HYPRE_Int schur_sign );
 
 /* par_mgr_interp.c */
 HYPRE_Int hypre_MGRBuildInterp( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF,

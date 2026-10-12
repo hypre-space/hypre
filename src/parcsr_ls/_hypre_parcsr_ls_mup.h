@@ -5627,6 +5627,13 @@ HYPRE_Int
 hypre_MGRPCDSetOperators_long_dbl( void *mgr_vdata, hypre_ParCSRMatrix *Fp, hypre_ParCSRMatrix *Ap, hypre_ParCSRMatrix *Mp );
 
 HYPRE_Int
+hypre_MGRPCDSetSchurSign_flt( void *mgr_vdata, HYPRE_Int schur_sign );
+HYPRE_Int
+hypre_MGRPCDSetSchurSign_dbl( void *mgr_vdata, HYPRE_Int schur_sign );
+HYPRE_Int
+hypre_MGRPCDSetSchurSign_long_dbl( void *mgr_vdata, HYPRE_Int schur_sign );
+
+HYPRE_Int
 hypre_MGRPCDSetup_flt( void *pcd_vdata, hypre_ParCSRMatrix *A, hypre_ParVector *f, hypre_ParVector *u );
 HYPRE_Int
 hypre_MGRPCDSetup_dbl( void *pcd_vdata, hypre_ParCSRMatrix *A, hypre_ParVector *f, hypre_ParVector *u );

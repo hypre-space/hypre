@@ -54,3 +54,44 @@ For more details about additional solver options and parameters, please refer to
 the reference manual.  NOTE: The MGR solver is currently only supported by the
 IJ interface.
 
+
+PCD coarse grid correction
+------------------------------------------------------------------------------
+
+``HYPRE_MGRPCDSetOperators`` installs the internally owned pressure
+convection-diffusion (PCD) coarse solver. Supply the pressure convection-diffusion
+operator ``Fp``, Laplacian ``Ap``, and mass matrix ``Mp`` with the same row and
+column partitions, communicator ordering, and memory location as the MGR coarse
+operator. The matrices remain caller-owned. Passing three NULL operators disables
+PCD; an explicitly installed coarse solver takes precedence. Its installation
+preserves the PCD operators, injected solvers, and options. Clearing that solver
+with ``HYPRE_MGRSetCoarseSolver`` and a NULL solver restores the configured PCD
+solver at the next setup.
+
+For positive pressure operators and the saddle-point system ``[F B^T; B 0]``,
+the Schur complement is negative. PCD therefore applies
+``u = -Mp^{-1} Fp Ap^{-1} f`` by default. Set ``HYPRE_MGRPCDSetSchurSign`` to +1
+for a positive Schur complement convention. ``HYPRE_MGRPCDSetApplyOrder`` selects
+this order (0) or ``u = -Ap^{-1} Fp Mp^{-1} f`` (1). PCD overwrites the coarse
+correction and ignores its initial value.
+
+The default Ap inverse is one BoomerAMG cycle. The default Mp inverse divides by
+lumped row sums; ``HYPRE_MGRPCDSetMassInvType`` selects row sums (0) or the
+diagonal (1). Setup reports an error for zero, numerically tiny, or nonfinite
+divisors. A caller-owned solver may instead be supplied using
+``HYPRE_MGRPCDSetApSolver`` or ``HYPRE_MGRPCDSetMpSolver``. Setup rebuilds owned
+data on every call, including after in-place matrix updates. The setup callback
+of each injected solver is called on every MGR setup; hierarchy reuse is
+controlled by that solver's own options. Changes to the operators, injected
+solvers, or mass inverse type require another MGR setup.
+
+When Ap stays fixed across nonlinear iterations, inject a BoomerAMG Ap solver.
+After its first successful setup, call ``HYPRE_BoomerAMGSetSetupType(ap_solver, 0)``
+to retain its hierarchy across MGR setups. Restore setup type 1 before setting up
+a changed Ap. Reuse requires unchanged operator values and partitioning. The
+internal default Ap AMG is rebuilt on every MGR setup.
+
+For a non-AMG coarse solver in multilevel MGR, the coarse convergence factor is
+computed only when MGR solve printing, coarse solver printing, or logging is
+enabled. With these diagnostics disabled, the factor is zero and MGR skips the
+coarse residual matvec and dot products.

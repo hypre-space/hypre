@@ -55,6 +55,12 @@ HYPRE_ParCSRPilutCreate( MPI_Comm comm, HYPRE_Solver *solver )
    HYPRE_DistributedMatrixPilutSolverInitialize(
       (HYPRE_DistributedMatrixPilutSolver) solver );
 
+   hypre_Solver *base = (hypre_Solver *) *solver;
+   hypre_SolverSetup(base) = (HYPRE_PtrToSolverFcn) HYPRE_ParCSRPilutSetup;
+   hypre_SolverSolve(base) = (HYPRE_PtrToSolverFcn) HYPRE_ParCSRPilutSolve;
+   hypre_SolverDestroy(base) = (HYPRE_PtrToDestroyFcn) HYPRE_ParCSRPilutDestroy;
+   hypre_SolverResetIsSetup(base);
+
    return hypre_error_flag;
 #endif
 }

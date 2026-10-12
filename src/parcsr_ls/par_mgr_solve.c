@@ -63,13 +63,29 @@ hypre_MGRSolve( void               *mgr_vdata,
    }
 
    (mgr_data -> num_iterations) = 0;
+   (mgr_data -> cg_convergence_factor) = 0.0;
 
    if ((mgr_data -> num_coarse_levels) == 0)
    {
-      /* Do scalar AMG solve when only one level */
+      /* Apply the installed coarse solver, including non-AMG solvers. */
       coarse_grid_solver_solve(cg_solver, A, f, u);
-      HYPRE_BoomerAMGGetNumIterations(cg_solver, &iter);
-      HYPRE_BoomerAMGGetFinalRelativeResidualNorm(cg_solver, &rel_resnorm);
+      if (hypre_MGRCoarseGridSolverIsAMG(mgr_data))
+      {
+         HYPRE_BoomerAMGGetNumIterations(cg_solver, &iter);
+         HYPRE_BoomerAMGGetFinalRelativeResidualNorm(cg_solver, &rel_resnorm);
+      }
+      else
+      {
+         hypre_ParVector *cg_residual = hypre_ParVectorCloneDeep_v2(f,
+                                       hypre_ParVectorMemoryLocation(f));
+         rhs_norm = hypre_sqrt(hypre_ParVectorInnerProd(f, f));
+         hypre_ParCSRMatrixMatvec(-1.0, A, u, 1.0, cg_residual);
+         resnorm = hypre_sqrt(hypre_ParVectorInnerProd(cg_residual, cg_residual));
+         rel_resnorm = rhs_norm > 0.0 ? resnorm / rhs_norm : resnorm;
+         iter = 1;
+         hypre_ParVectorDestroy(cg_residual);
+      }
+      mgr_data->cg_convergence_factor = rel_resnorm;
       (mgr_data -> num_iterations) = iter;
       (mgr_data -> final_rel_residual_norm) = rel_resnorm;
       HYPRE_ANNOTATE_FUNC_END;
@@ -885,7 +901,6 @@ hypre_MGRCycle( void              *mgr_vdata,
    hypre_ParCSRMatrix   **B_array    = (mgr_data -> B_array);
 #endif
    hypre_ParCSRMatrix    *RAP        = (mgr_data -> RAP);
-   HYPRE_Int              use_default_cgrid_solver = (mgr_data -> use_default_cgrid_solver);
    HYPRE_Solver           cg_solver = (mgr_data -> coarse_grid_solver);
    HYPRE_Int            (*coarse_grid_solver_solve)(void*, void*, void*, void*) =
       (mgr_data -> coarse_grid_solver_solve);
@@ -970,7 +985,7 @@ hypre_MGRCycle( void              *mgr_vdata,
          HYPRE_ANNOTATE_REGION_BEGIN("%s", level_name);
 
          coarse_grid_solver_solve(cg_solver, RAP, F_array[level], U_array[level]);
-         if (use_default_cgrid_solver)
+         if (hypre_MGRCoarseGridSolverIsAMG(mgr_data))
          {
             HYPRE_Real convergence_factor_cg;
             hypre_BoomerAMGGetRelResidualNorm(cg_solver, &convergence_factor_cg);
@@ -980,6 +995,18 @@ hypre_MGRCycle( void              *mgr_vdata,
                hypre_printf("Warning!!! Coarse grid solve diverges. Factor = %1.2e\n",
                             convergence_factor_cg);
             }
+         }
+         else if ((print_level & HYPRE_MGR_PRINT_INFO_SOLVE) ||
+                  mgr_data->cg_print_level > 0 || mgr_data->logging > 0)
+         {
+            HYPRE_Real cg_rhs_norm = hypre_sqrt(hypre_ParVectorInnerProd(F_array[level],
+                                                F_array[level]));
+            /* Vtemp already has the coarse local size and sufficient storage. */
+            hypre_ParCSRMatrixMatvecOutOfPlace(-1.0, RAP, U_array[level], 1.0,
+                                             F_array[level], Vtemp);
+            HYPRE_Real cg_resnorm = hypre_sqrt(hypre_ParVectorInnerProd(Vtemp, Vtemp));
+            mgr_data->cg_convergence_factor = cg_rhs_norm > 0.0 ?
+                                              cg_resnorm / cg_rhs_norm : cg_resnorm;
          }
 
          /* Error checking */

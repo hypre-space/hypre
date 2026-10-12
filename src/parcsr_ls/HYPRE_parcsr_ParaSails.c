@@ -39,6 +39,8 @@
 /* If code is more mysterious, then it must be good */
 typedef struct
 {
+   hypre_Solver base; /* Must be first */
+
    hypre_ParaSails obj;
    HYPRE_Int       sym;
    HYPRE_Real      thresh;
@@ -76,6 +78,11 @@ HYPRE_ParCSRParaSailsCreate( MPI_Comm comm, HYPRE_Solver *solver )
       hypre_error(HYPRE_ERROR_MEMORY);
       return hypre_error_flag;
    }
+
+   hypre_SolverSetup(&secret->base) = (HYPRE_PtrToSolverFcn) HYPRE_ParCSRParaSailsSetup;
+   hypre_SolverSolve(&secret->base) = (HYPRE_PtrToSolverFcn) HYPRE_ParCSRParaSailsSolve;
+   hypre_SolverDestroy(&secret->base) = (HYPRE_PtrToDestroyFcn) HYPRE_ParCSRParaSailsDestroy;
+   hypre_SolverResetIsSetup(&secret->base);
 
    secret->sym     = 1;
    secret->thresh  = 0.1;
@@ -426,6 +433,11 @@ HYPRE_ParaSailsCreate( MPI_Comm comm, HYPRE_Solver *solver )
       hypre_error(HYPRE_ERROR_MEMORY);
       return hypre_error_flag;
    }
+
+   hypre_SolverSetup(&secret->base) = (HYPRE_PtrToSolverFcn) HYPRE_ParaSailsSetup;
+   hypre_SolverSolve(&secret->base) = (HYPRE_PtrToSolverFcn) HYPRE_ParaSailsSolve;
+   hypre_SolverDestroy(&secret->base) = (HYPRE_PtrToDestroyFcn) HYPRE_ParaSailsDestroy;
+   hypre_SolverResetIsSetup(&secret->base);
 
    secret->sym     = 1;
    secret->thresh  = 0.1;

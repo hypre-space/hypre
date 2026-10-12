@@ -394,6 +394,7 @@
 #undef HYPRE_MGRPCDSetMassInvType
 #undef HYPRE_MGRPCDSetMpSolver
 #undef HYPRE_MGRPCDSetOperators
+#undef HYPRE_MGRPCDSetSchurSign
 #undef HYPRE_MGRSetBlockJacobiBlockSize
 #undef HYPRE_MGRSetBlockSize
 #undef HYPRE_MGRSetCoarseGridMatrixAtLevel
@@ -1569,6 +1570,7 @@
 #undef hypre_MGRPCDSetMassInvType
 #undef hypre_MGRPCDSetMpSolver
 #undef hypre_MGRPCDSetOperators
+#undef hypre_MGRPCDSetSchurSign
 #undef hypre_MGRPCDSetup
 #undef hypre_MGRPCDSolve
 #undef hypre_MGRPrintCoarseSystem

@@ -6489,6 +6489,14 @@ hypre_MGRPCDSetOperators( void *mgr_vdata, hypre_ParCSRMatrix *Fp, hypre_ParCSRM
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
+hypre_MGRPCDSetSchurSign( void *mgr_vdata, HYPRE_Int schur_sign )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_MGRPCDSetSchurSign)( mgr_vdata, schur_sign );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
 hypre_MGRPCDSetup( void *pcd_vdata, hypre_ParCSRMatrix *A, hypre_ParVector *f, hypre_ParVector *u )
 {
    return HYPRE_CURRENTPRECISION_FUNC(hypre_MGRPCDSetup)( pcd_vdata, A, f, u );

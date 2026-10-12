@@ -843,6 +843,7 @@ hypre_MGRPCDSetApplyOrder
 hypre_MGRPCDSetMassInvType
 hypre_MGRPCDSetMpSolver
 hypre_MGRPCDSetOperators
+hypre_MGRPCDSetSchurSign
 hypre_MGRPCDSetup
 hypre_MGRPCDSolve
 hypre_MGRPrintCoarseSystem

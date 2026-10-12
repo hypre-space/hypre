@@ -3273,6 +3273,15 @@ HYPRE_Int
 HYPRE_MGRPCDSetOperators( HYPRE_Solver solver, HYPRE_ParCSRMatrix Fp, HYPRE_ParCSRMatrix Ap, HYPRE_ParCSRMatrix Mp );
 
 HYPRE_Int
+HYPRE_MGRPCDSetSchurSign_flt( HYPRE_Solver solver, HYPRE_Int schur_sign );
+HYPRE_Int
+HYPRE_MGRPCDSetSchurSign_dbl( HYPRE_Solver solver, HYPRE_Int schur_sign );
+HYPRE_Int
+HYPRE_MGRPCDSetSchurSign_long_dbl( HYPRE_Solver solver, HYPRE_Int schur_sign );
+HYPRE_Int
+HYPRE_MGRPCDSetSchurSign( HYPRE_Solver solver, HYPRE_Int schur_sign );
+
+HYPRE_Int
 HYPRE_MGRSetBlockJacobiBlockSize_flt( HYPRE_Solver solver, HYPRE_Int blk_size );
 HYPRE_Int
 HYPRE_MGRSetBlockJacobiBlockSize_dbl( HYPRE_Solver solver, HYPRE_Int blk_size );
@@ -7200,6 +7209,9 @@ HYPRE_MGRPCDSetMpSolver_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYP
 
 HYPRE_Int
 HYPRE_MGRPCDSetOperators_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_ParCSRMatrix Fp, HYPRE_ParCSRMatrix Ap, HYPRE_ParCSRMatrix Mp );
+
+HYPRE_Int
+HYPRE_MGRPCDSetSchurSign_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_Int schur_sign );
 
 HYPRE_Int
 HYPRE_MGRSetBlockJacobiBlockSize_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_Int blk_size );
