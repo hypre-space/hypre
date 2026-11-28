@@ -1545,6 +1545,15 @@ HYPRE_Int
 HYPRE_BoomerAMGSetCycleType( HYPRE_Solver solver, HYPRE_Int cycle_type );
 
 HYPRE_Int
+HYPRE_BoomerAMGSetDSLUThreshold_flt( HYPRE_Solver solver, HYPRE_Int slu_threshold );
+HYPRE_Int
+HYPRE_BoomerAMGSetDSLUThreshold_dbl( HYPRE_Solver solver, HYPRE_Int slu_threshold );
+HYPRE_Int
+HYPRE_BoomerAMGSetDSLUThreshold_long_dbl( HYPRE_Solver solver, HYPRE_Int slu_threshold );
+HYPRE_Int
+HYPRE_BoomerAMGSetDSLUThreshold( HYPRE_Solver solver, HYPRE_Int slu_threshold );
+
+HYPRE_Int
 HYPRE_BoomerAMGSetDebugFlag_flt( HYPRE_Solver solver, HYPRE_Int debug_flag );
 HYPRE_Int
 HYPRE_BoomerAMGSetDebugFlag_dbl( HYPRE_Solver solver, HYPRE_Int debug_flag );
@@ -3199,6 +3208,42 @@ HYPRE_Int
 HYPRE_MGRDestroy_long_dbl( HYPRE_Solver solver );
 HYPRE_Int
 HYPRE_MGRDestroy( HYPRE_Solver solver );
+
+HYPRE_Int
+HYPRE_MGRDirectSolverCreate_flt( HYPRE_Solver *solver );
+HYPRE_Int
+HYPRE_MGRDirectSolverCreate_dbl( HYPRE_Solver *solver );
+HYPRE_Int
+HYPRE_MGRDirectSolverCreate_long_dbl( HYPRE_Solver *solver );
+HYPRE_Int
+HYPRE_MGRDirectSolverCreate( HYPRE_Solver *solver );
+
+HYPRE_Int
+HYPRE_MGRDirectSolverDestroy_flt( HYPRE_Solver solver );
+HYPRE_Int
+HYPRE_MGRDirectSolverDestroy_dbl( HYPRE_Solver solver );
+HYPRE_Int
+HYPRE_MGRDirectSolverDestroy_long_dbl( HYPRE_Solver solver );
+HYPRE_Int
+HYPRE_MGRDirectSolverDestroy( HYPRE_Solver solver );
+
+HYPRE_Int
+HYPRE_MGRDirectSolverSetup_flt( HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x );
+HYPRE_Int
+HYPRE_MGRDirectSolverSetup_dbl( HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x );
+HYPRE_Int
+HYPRE_MGRDirectSolverSetup_long_dbl( HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x );
+HYPRE_Int
+HYPRE_MGRDirectSolverSetup( HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x );
+
+HYPRE_Int
+HYPRE_MGRDirectSolverSolve_flt( HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x );
+HYPRE_Int
+HYPRE_MGRDirectSolverSolve_dbl( HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x );
+HYPRE_Int
+HYPRE_MGRDirectSolverSolve_long_dbl( HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x );
+HYPRE_Int
+HYPRE_MGRDirectSolverSolve( HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x );
 
 HYPRE_Int
 HYPRE_MGRGetCoarseGridConvergenceFactor_flt( HYPRE_Solver solver, hypre_float *conv_factor );
@@ -6581,6 +6626,9 @@ HYPRE_Int
 HYPRE_BoomerAMGSetCycleType_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_Int cycle_type );
 
 HYPRE_Int
+HYPRE_BoomerAMGSetDSLUThreshold_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_Int slu_threshold );
+
+HYPRE_Int
 HYPRE_BoomerAMGSetDebugFlag_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_Int debug_flag );
 
 HYPRE_Int
@@ -7131,6 +7179,18 @@ HYPRE_MGRCreate_pre( HYPRE_Precision precision, HYPRE_Solver *solver );
 
 HYPRE_Int
 HYPRE_MGRDestroy_pre( HYPRE_Precision precision, HYPRE_Solver solver );
+
+HYPRE_Int
+HYPRE_MGRDirectSolverCreate_pre( HYPRE_Precision precision, HYPRE_Solver *solver );
+
+HYPRE_Int
+HYPRE_MGRDirectSolverDestroy_pre( HYPRE_Precision precision, HYPRE_Solver solver );
+
+HYPRE_Int
+HYPRE_MGRDirectSolverSetup_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x );
+
+HYPRE_Int
+HYPRE_MGRDirectSolverSolve_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x );
 
 HYPRE_Int
 HYPRE_MGRGetCoarseGridConvergenceFactor_pre( HYPRE_Precision precision, HYPRE_Solver solver, void *conv_factor );

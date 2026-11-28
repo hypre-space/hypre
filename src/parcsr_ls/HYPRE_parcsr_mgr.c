@@ -89,7 +89,6 @@ HYPRE_MGRSolve( HYPRE_Solver solver,
                             (hypre_ParVector *) x ) );
 }
 
-#ifdef HYPRE_USING_DSUPERLU
 /*--------------------------------------------------------------------------
  * HYPRE_MGRDirectSolverCreate
  *--------------------------------------------------------------------------*/
@@ -147,7 +146,6 @@ HYPRE_MGRDirectSolverSolve( HYPRE_Solver solver,
                                         (hypre_ParVector *) b,
                                         (hypre_ParVector *) x ) );
 }
-#endif
 
 /*--------------------------------------------------------------------------
  * HYPRE_MGRSetCpointsByContiguousBlock
