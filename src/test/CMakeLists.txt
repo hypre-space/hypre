@@ -65,6 +65,23 @@ install(TARGETS ${HYPRE_TEST_DRIVER_TARGETS} RUNTIME DESTINATION bin)
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/TEST_sstruct/sstruct.in.default
                ${CMAKE_CURRENT_BINARY_DIR}/sstruct.in.default COPYONLY)
 
+# Keep regression scripts, fixtures, and all generated test output in the build
+# tree. runtest.sh executes jobs beside the selected .sh file; passing source
+# paths writes into the checkout and makes independent backend runs collide.
+file(COPY
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtest.sh
+  ${CMAKE_CURRENT_SOURCE_DIR}/runcheck.sh
+  ${CMAKE_CURRENT_SOURCE_DIR}/checktest.sh
+  ${CMAKE_CURRENT_SOURCE_DIR}/cleantest.sh
+  ${CMAKE_CURRENT_SOURCE_DIR}/TEST_ij
+  ${CMAKE_CURRENT_SOURCE_DIR}/TEST_struct
+  ${CMAKE_CURRENT_SOURCE_DIR}/TEST_sstruct
+  ${CMAKE_CURRENT_SOURCE_DIR}/TEST_unit
+  DESTINATION ${CMAKE_CURRENT_BINARY_DIR}
+  PATTERN "*.err*" EXCLUDE
+  PATTERN "*.out*" EXCLUDE
+)
+
 # Add check target
 find_program(BASH_PROGRAM bash)
 
@@ -105,30 +122,30 @@ add_custom_target(checkpar
   COMMAND ${CMAKE_COMMAND} -E echo "Checking the library..."
 
   COMMAND ${CMAKE_COMMAND} -E echo_append "Testing IJ... "
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/runtest.sh
+  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/runtest.sh
           -atol ${HYPRE_CHECK_TOL}
           -mpi "${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG}"
-          ${CMAKE_CURRENT_SOURCE_DIR}/TEST_ij/solvers.sh
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/checktest.sh
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cleantest.sh
+          ${CMAKE_CURRENT_BINARY_DIR}/TEST_ij/solvers.sh
+  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/checktest.sh
+  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/cleantest.sh
   COMMAND echo ""
 
   COMMAND ${CMAKE_COMMAND} -E echo_append "Testing Struct... "
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/runtest.sh
+  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/runtest.sh
           -atol ${HYPRE_CHECK_TOL}
           -mpi "${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG}"
-          ${CMAKE_CURRENT_SOURCE_DIR}/TEST_struct/solvers.sh
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/checktest.sh
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cleantest.sh
+          ${CMAKE_CURRENT_BINARY_DIR}/TEST_struct/solvers.sh
+  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/checktest.sh
+  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/cleantest.sh
   COMMAND echo ""
 
   COMMAND ${CMAKE_COMMAND} -E echo_append "Testing SStruct... "
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/runtest.sh
+  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/runtest.sh
           -atol ${HYPRE_CHECK_TOL}
           -mpi "${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG}"
-          ${CMAKE_CURRENT_SOURCE_DIR}/TEST_sstruct/solvers.sh
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/checktest.sh
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cleantest.sh
+          ${CMAKE_CURRENT_BINARY_DIR}/TEST_sstruct/solvers.sh
+  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/checktest.sh
+  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/cleantest.sh
   COMMAND echo ""
 
   WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
@@ -141,80 +158,86 @@ add_custom_target(checkpar
 if(BUILD_TESTING)
   message(STATUS "Building tests with CTest support")
 
+  # Legacy checktest/cleantest scan every suite in this workspace. Serialize
+  # these four tests so one suite cannot clean another suite's active outputs.
   # IJ tests
   add_test(NAME test_ij_solvers
     COMMAND ${BASH_PROGRAM} -c "\
-      ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/runtest.sh \
+      ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/runtest.sh \
         -atol ${HYPRE_CHECK_TOL} \
         -mpi \"${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG}\" \
-        ${CMAKE_CURRENT_SOURCE_DIR}/TEST_ij/solvers.sh && \
-      ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/checktest.sh && \
-      ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cleantest.sh"
+        ${CMAKE_CURRENT_BINARY_DIR}/TEST_ij/solvers.sh && \
+      ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/checktest.sh && \
+      ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/cleantest.sh"
   )
   set_tests_properties(test_ij_solvers PROPERTIES
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
     DEPENDS ij
     FAIL_REGULAR_EXPRESSION "Failed"
+    RUN_SERIAL TRUE
   )
 
   # Struct tests
   add_test(NAME test_struct_solvers
     COMMAND ${BASH_PROGRAM} -c "\
-      ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/runtest.sh \
+      ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/runtest.sh \
         -atol ${HYPRE_CHECK_TOL} \
         -mpi \"${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG}\" \
-        ${CMAKE_CURRENT_SOURCE_DIR}/TEST_struct/solvers.sh && \
-      ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/checktest.sh && \
-      ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cleantest.sh"
+        ${CMAKE_CURRENT_BINARY_DIR}/TEST_struct/solvers.sh && \
+      ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/checktest.sh && \
+      ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/cleantest.sh"
   )
   set_tests_properties(test_struct_solvers PROPERTIES
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
     DEPENDS struct
     FAIL_REGULAR_EXPRESSION "Failed"
+    RUN_SERIAL TRUE
   )
 
   # SStruct tests
   add_test(NAME test_sstruct_solvers
     COMMAND ${BASH_PROGRAM} -c "\
-      ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/runtest.sh \
+      ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/runtest.sh \
         -atol ${HYPRE_CHECK_TOL} \
         -mpi \"${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG}\" \
-        ${CMAKE_CURRENT_SOURCE_DIR}/TEST_sstruct/solvers.sh && \
-      ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/checktest.sh && \
-      ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cleantest.sh"
+        ${CMAKE_CURRENT_BINARY_DIR}/TEST_sstruct/solvers.sh && \
+      ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/checktest.sh && \
+      ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/cleantest.sh"
   )
   set_tests_properties(test_sstruct_solvers PROPERTIES
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
     DEPENDS sstruct
     FAIL_REGULAR_EXPRESSION "Failed"
+    RUN_SERIAL TRUE
   )
 
   # Unit tests
   add_test(NAME test_unit
     COMMAND ${BASH_PROGRAM} -c "\
-      ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/runtest.sh \
+      ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/runtest.sh \
         -atol ${HYPRE_CHECK_TOL} \
         -mpi \"${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG}\" \
-        ${CMAKE_CURRENT_SOURCE_DIR}/TEST_unit/unit.sh && \
-      ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/checktest.sh && \
-      ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cleantest.sh"
+        ${CMAKE_CURRENT_BINARY_DIR}/TEST_unit/unit.sh && \
+      ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/checktest.sh && \
+      ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/cleantest.sh"
   )
   set_tests_properties(test_unit PROPERTIES
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
     DEPENDS "test_csr_overlap;test_matrix_stats"
     FAIL_REGULAR_EXPRESSION "Failed"
+    RUN_SERIAL TRUE
   )
 endif()
 
 # Add unit_tests make target for convenience
 add_custom_target(unit_tests
   COMMAND ${CMAKE_COMMAND} -E echo "Running unit tests..."
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/runtest.sh
+  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/runtest.sh
           -atol ${HYPRE_CHECK_TOL}
           -mpi "${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG}"
-          ${CMAKE_CURRENT_SOURCE_DIR}/TEST_unit/unit.sh
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/checktest.sh
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cleantest.sh
+          ${CMAKE_CURRENT_BINARY_DIR}/TEST_unit/unit.sh
+  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/checktest.sh
+  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/cleantest.sh
   WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
   DEPENDS test_csr_overlap test_matrix_stats
   COMMENT "Running unit tests"
