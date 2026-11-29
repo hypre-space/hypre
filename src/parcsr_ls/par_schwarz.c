@@ -1173,6 +1173,7 @@ void *
 hypre_SchwarzCreate( void )
 {
    hypre_SchwarzData *schwarz_data;
+   hypre_Solver     *base;
 
    HYPRE_Int      variant;
    HYPRE_Int      domain_type;
@@ -1194,6 +1195,12 @@ hypre_SchwarzCreate( void )
    relax_weight = 1.0;
 
    schwarz_data = hypre_CTAlloc(hypre_SchwarzData, 1, HYPRE_MEMORY_HOST);
+   base = &schwarz_data->base;
+
+   /* Set base solver function pointers */
+   hypre_SolverSetup(base)   = (HYPRE_PtrToSolverFcn)  HYPRE_SchwarzSetup;
+   hypre_SolverSolve(base)   = (HYPRE_PtrToSolverFcn)  HYPRE_SchwarzSolve;
+   hypre_SolverDestroy(base) = (HYPRE_PtrToDestroyFcn) HYPRE_SchwarzDestroy;
 
    hypre_SchwarzSetVariant(schwarz_data, variant);
    hypre_SchwarzSetDomainType(schwarz_data, domain_type);
@@ -1300,7 +1307,7 @@ hypre_SchwarzSetup(void               *schwarz_vdata,
    hypre_SchwarzData   *schwarz_data = (hypre_SchwarzData*) schwarz_vdata;
    HYPRE_Int variant = hypre_SchwarzDataVariant(schwarz_data);
 
-   hypre_SolverResetIsSetup((hypre_Solver *) schwarz_vdata);
+   hypre_SolverResetIsSetup(&schwarz_data->base);
 
    /* Dispatch to overlapping Schwarz if using new variant */
    if (HYPRE_SCHWARZ_IS_OVERLAPPING(variant))
@@ -1310,7 +1317,7 @@ hypre_SchwarzSetup(void               *schwarz_vdata,
 
       if (!hypre_error_flag)
       {
-         hypre_SolverSetIsSetup((hypre_Solver *) schwarz_vdata);
+         hypre_SolverSetIsSetup(&schwarz_data->base);
       }
 
       return hypre_error_flag;
@@ -1397,7 +1404,7 @@ hypre_SchwarzSetup(void               *schwarz_vdata,
 
    if (!hypre_error_flag)
    {
-      hypre_SolverSetIsSetup((hypre_Solver *) schwarz_vdata);
+      hypre_SolverSetIsSetup(&schwarz_data->base);
    }
 
    return hypre_error_flag;
