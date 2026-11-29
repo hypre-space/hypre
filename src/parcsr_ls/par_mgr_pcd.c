@@ -15,26 +15,34 @@ hypre_MGRPCDCreate(void)
 {
    hypre_MGRPCDData *pcd_data = hypre_CTAlloc(hypre_MGRPCDData, 1, HYPRE_MEMORY_HOST);
 
-   hypre_SolverSetup(&pcd_data->base)   = (HYPRE_PtrToSolverFcn) hypre_MGRPCDSetup;
-   hypre_SolverSolve(&pcd_data->base)   = (HYPRE_PtrToSolverFcn) hypre_MGRPCDSolve;
-   hypre_SolverDestroy(&pcd_data->base) = (HYPRE_PtrToDestroyFcn) hypre_MGRPCDDestroy;
+   hypre_SolverSetCallbacks(&pcd_data->base, hypre_MGRPCDSetup, hypre_MGRPCDSolve,
+                            hypre_MGRPCDDestroy);
    pcd_data->schur_sign = -1;
 
    return pcd_data;
 }
 
-/* hypre_error_flag is sticky across calls, so a failure of a single call is
+/* Call the base setup (or solve, with zero initial guess) of a sub-solver.
+ * hypre_error_flag is sticky across calls, so a failure of a single call is
  * detected by isolating the flag around it. Non-convergence is not a failure
  * for a preconditioner. */
 static HYPRE_Int
-hypre_MGRPCDCall(HYPRE_Int (*fcn)(void*, void*, void*, void*),
-                 void *solver, void *A, void *x, void *y)
+hypre_MGRPCDCall(HYPRE_Int setup, HYPRE_Solver solver, hypre_ParCSRMatrix *A,
+                 hypre_ParVector *b, hypre_ParVector *x)
 {
    HYPRE_Int saved = hypre_error_flag;
    HYPRE_Int failed;
 
    hypre_error_flag = 0;
-   fcn(solver, A, x, y);
+   if (setup)
+   {
+      HYPRE_SolverSetup(solver, (HYPRE_Matrix) A, (HYPRE_Vector) b, (HYPRE_Vector) x);
+   }
+   else
+   {
+      hypre_ParVectorSetZeros(x);
+      HYPRE_SolverSolve(solver, (HYPRE_Matrix) A, (HYPRE_Vector) b, (HYPRE_Vector) x);
+   }
    failed = hypre_error_flag & ~HYPRE_ERROR_CONV;
    hypre_error_flag |= saved;
 
@@ -50,15 +58,11 @@ hypre_MGRPCDDestroyInternals(hypre_MGRPCDData *pcd_data)
       HYPRE_SolverDestroy(pcd_data->ap_solver);
       pcd_data->ap_solver = NULL;
       pcd_data->ap_solver_owned = 0;
-      pcd_data->ap_setup = NULL;
-      pcd_data->ap_solve = NULL;
    }
    hypre_ParVectorDestroy(pcd_data->mass_diag);
-   hypre_ParVectorDestroy(pcd_data->r_work);
    hypre_ParVectorDestroy(pcd_data->z_work);
    hypre_ParVectorDestroy(pcd_data->w_work);
    pcd_data->mass_diag = NULL;
-   pcd_data->r_work = NULL;
    pcd_data->z_work = NULL;
    pcd_data->w_work = NULL;
    hypre_SolverResetIsSetup(&pcd_data->base);
@@ -109,66 +113,48 @@ hypre_MGRPCDSetOperators(void *mgr_vdata, hypre_ParCSRMatrix *Fp,
    pcd_data->Mp = Mp;
    hypre_SolverResetIsSetup(&pcd_data->base);
 
-   /* PCD replaces any other coarse solver, until another one is set */
+   /* PCD replaces any other coarse solver, until another one is set. MGR
+    * destroys pcd_data itself, so it is installed as a caller-owned solver. */
    if (Fp && (void *) mgr_data->coarse_grid_solver != (void *) pcd_data)
    {
-      hypre_MGRReleaseCoarseGridSolver(mgr_data);
-      mgr_data->coarse_grid_solver       = (HYPRE_Solver) pcd_data;
-      mgr_data->coarse_grid_solver_owner = HYPRE_MGR_SOLVER_OWNER_INTERNAL;
-      mgr_data->coarse_grid_solver_setup =
-         (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_SolverSetup(&pcd_data->base);
-      mgr_data->coarse_grid_solver_solve =
-         (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_SolverSolve(&pcd_data->base);
-      mgr_data->use_default_cgrid_solver = 0;
+      hypre_MGRSetCoarseSolver(mgr_data,
+                               (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_MGRPCDSolve,
+                               (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_MGRPCDSetup,
+                               pcd_data);
    }
 
    return hypre_error_flag;
 }
 
-/* Discover callbacks once, with the same contract for both injected solvers. */
+/* Shared by the Ap and Mp setters. Injected solvers are called through
+ * their base callbacks. */
 static HYPRE_Int
 hypre_MGRPCDSetSolver(void *mgr_vdata, HYPRE_Solver solver, HYPRE_Int is_ap)
 {
    hypre_ParMGRData *mgr_data = (hypre_ParMGRData *) mgr_vdata;
-   hypre_MGRPCDData *pcd_data;
-   hypre_Solver *base = (hypre_Solver *) solver;
-   HYPRE_Int (*setup)(void*, void*, void*, void*) = NULL;
-   HYPRE_Int (*solve)(void*, void*, void*, void*) = NULL;
+   hypre_Solver     *base = (hypre_Solver *) solver;
 
    if (!mgr_data)
    {
       hypre_error_in_arg(1);
       return hypre_error_flag;
    }
-   if (base)
+   if (base && (!hypre_SolverSetup(base) || !hypre_SolverSolve(base)))
    {
-      if (!hypre_SolverSetup(base) || !hypre_SolverSolve(base))
-      {
-         hypre_error_w_msg(HYPRE_ERROR_ARG, "PCD requires a solver with base setup and solve callbacks!");
-         return hypre_error_flag;
-      }
-      setup = (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_SolverSetup(base);
-      solve = (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_SolverSolve(base);
+      hypre_error_w_msg(HYPRE_ERROR_ARG, "PCD requires a solver with base setup and solve callbacks!");
+      return hypre_error_flag;
    }
-   pcd_data = mgr_data->pcd_data;
+
+   /* This also destroys the default Ap solver, if any */
+   hypre_MGRPCDDestroyInternals(mgr_data->pcd_data);
    if (is_ap)
    {
-      if (pcd_data->ap_solver_owned && pcd_data->ap_solver != solver)
-      {
-         HYPRE_SolverDestroy(pcd_data->ap_solver);
-      }
-      pcd_data->ap_solver = solver;
-      pcd_data->ap_solver_owned = 0;
-      pcd_data->ap_setup = setup;
-      pcd_data->ap_solve = solve;
+      mgr_data->pcd_data->ap_solver = solver;
    }
    else
    {
-      pcd_data->mp_solver = solver;
-      pcd_data->mp_setup = setup;
-      pcd_data->mp_solve = solve;
+      mgr_data->pcd_data->mp_solver = solver;
    }
-   hypre_SolverResetIsSetup(&pcd_data->base);
    return hypre_error_flag;
 }
 
@@ -232,6 +218,16 @@ hypre_MGRPCDSetSchurSign(void *mgr_vdata, HYPRE_Int schur_sign)
 static HYPRE_Int
 hypre_MGRPCDMatchingMatrix(hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *P)
 {
+#ifndef HYPRE_SEQUENTIAL
+   /* No hypre_MPI_Comm_compare wrapper exists. This MPI-only check verifies
+    * matching rank order; serial communicators contain a single rank. */
+   int comparison;
+   MPI_Comm_compare(hypre_ParCSRMatrixComm(A), hypre_ParCSRMatrixComm(P), &comparison);
+   if (comparison != MPI_IDENT && comparison != MPI_CONGRUENT)
+   {
+      return 0;
+   }
+#endif
    return hypre_ParCSRMatrixGlobalNumRows(P) == hypre_ParCSRMatrixGlobalNumRows(A) &&
           hypre_ParCSRMatrixGlobalNumCols(P) == hypre_ParCSRMatrixGlobalNumRows(A) &&
           hypre_ParCSRMatrixRowStarts(P)[0] == hypre_ParCSRMatrixRowStarts(A)[0] &&
@@ -239,17 +235,6 @@ hypre_MGRPCDMatchingMatrix(hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *P)
           hypre_ParCSRMatrixColStarts(P)[0] == hypre_ParCSRMatrixRowStarts(A)[0] &&
           hypre_ParCSRMatrixColStarts(P)[1] == hypre_ParCSRMatrixRowStarts(A)[1] &&
           hypre_ParCSRMatrixMemoryLocation(P) == hypre_ParCSRMatrixMemoryLocation(A);
-}
-
-static HYPRE_Int
-hypre_MGRPCDMatchingVector(hypre_ParCSRMatrix *A, hypre_ParVector *v)
-{
-   return v && hypre_ParVectorGlobalSize(v) == hypre_ParCSRMatrixGlobalNumRows(A) &&
-          hypre_ParVectorPartitioning(v)[0] == hypre_ParCSRMatrixRowStarts(A)[0] &&
-          hypre_ParVectorPartitioning(v)[1] == hypre_ParCSRMatrixRowStarts(A)[1] &&
-          hypre_ParVectorLocalSize(v) == hypre_ParCSRMatrixNumRows(A) &&
-          hypre_ParVectorNumVectors(v) == 1 &&
-          hypre_ParVectorMemoryLocation(v) == hypre_ParCSRMatrixMemoryLocation(A);
 }
 
 static hypre_ParVector *
@@ -268,51 +253,40 @@ hypre_MGRPCDCreateVector(hypre_ParCSRMatrix *A)
 static HYPRE_Int
 hypre_MGRPCDCheckMassDiagonal(hypre_MGRPCDData *pcd_data)
 {
-   hypre_ParCSRMatrix *Mp = pcd_data->Mp;
-   HYPRE_MemoryLocation location = hypre_ParCSRMatrixMemoryLocation(Mp);
-   HYPRE_Int n = hypre_ParCSRMatrixNumRows(Mp);
-   HYPRE_Int bad = 0, any_bad;
-   HYPRE_Complex *diag = hypre_TAlloc(HYPRE_Complex, n, HYPRE_MEMORY_HOST);
-   HYPRE_Complex *scale = hypre_TAlloc(HYPRE_Complex, n, HYPRE_MEMORY_HOST);
-   HYPRE_Complex *work = hypre_ParVectorLocalData(pcd_data->w_work);
+   hypre_ParCSRMatrix   *Mp = pcd_data->Mp;
+   HYPRE_MemoryLocation  location = hypre_ParCSRMatrixMemoryLocation(Mp);
+   HYPRE_Int             n = hypre_ParCSRMatrixNumRows(Mp);
+   HYPRE_Int             i, bad = 0, any_bad;
+   HYPRE_Complex        *diag = hypre_TAlloc(HYPRE_Complex, n, HYPRE_MEMORY_HOST);
+   HYPRE_Complex        *scale = hypre_TAlloc(HYPRE_Complex, n, HYPRE_MEMORY_HOST);
+   HYPRE_Complex        *work = hypre_ParVectorLocalData(pcd_data->w_work);
 
    hypre_TMemcpy(diag, hypre_ParVectorLocalData(pcd_data->mass_diag),
                  HYPRE_Complex, n, HYPRE_MEMORY_HOST, location);
-   /* Check finiteness before hypre_cabs: its real-valued comparison can trap
-    * on NaNs in builds with floating-point exceptions enabled. */
-   for (HYPRE_Int i = 0; i < n; i++)
+
+   /* Check finiteness before computing the scale: abs() and comparisons of
+    * NaNs trap in builds with floating-point exceptions enabled. The row
+    * sums are local, so ranks may skip them independently. */
+   for (i = 0; i < n && !bad; i++)
    {
-      if (!isfinite(hypre_creal(diag[i])) || !isfinite(hypre_cimag(diag[i])))
-      {
-         bad = 1;
-      }
+      bad = !isfinite(hypre_creal(diag[i])) || !isfinite(hypre_cimag(diag[i]));
    }
-   hypre_MPI_Allreduce(&bad, &any_bad, 1, HYPRE_MPI_INT, hypre_MPI_MAX,
-                       hypre_ParCSRMatrixComm(Mp));
-   if (!any_bad)
+   if (!bad)
    {
+      /* Absolute row sums of Mp give the scale */
       hypre_CSRMatrixComputeRowSum(hypre_ParCSRMatrixDiag(Mp), NULL, NULL, work, 1, 1.0, "set");
       hypre_CSRMatrixComputeRowSum(hypre_ParCSRMatrixOffd(Mp), NULL, NULL, work, 1, 1.0, "add");
       hypre_TMemcpy(scale, work, HYPRE_Complex, n, HYPRE_MEMORY_HOST, location);
-      for (HYPRE_Int i = 0; i < n; i++)
+      for (i = 0; i < n && !bad; i++)
       {
-         if (!isfinite(hypre_creal(scale[i])) || !isfinite(hypre_cimag(scale[i])))
-         {
-            bad = 1;
-         }
-         else if (hypre_cabs(diag[i]) <=
-                  hypre_max(HYPRE_REAL_MIN, HYPRE_REAL_EPSILON * hypre_cabs(scale[i])))
-         {
-            bad = 1;
-         }
+         bad = !isfinite(hypre_creal(scale[i])) || !isfinite(hypre_cimag(scale[i])) ||
+               hypre_cabs(diag[i]) <= hypre_max(HYPRE_REAL_MIN,
+                                                HYPRE_REAL_EPSILON * hypre_cabs(scale[i]));
       }
-   }
-   else
-   {
-      bad = 1;
    }
    hypre_TFree(diag, HYPRE_MEMORY_HOST);
    hypre_TFree(scale, HYPRE_MEMORY_HOST);
+
    hypre_MPI_Allreduce(&bad, &any_bad, 1, HYPRE_MPI_INT, hypre_MPI_MAX,
                        hypre_ParCSRMatrixComm(Mp));
    if (any_bad)
@@ -329,34 +303,20 @@ hypre_MGRPCDSetup(void *pcd_vdata, hypre_ParCSRMatrix *A,
 {
    hypre_MGRPCDData *pcd_data = (hypre_MGRPCDData *) pcd_vdata;
    HYPRE_Int bad, any_bad;
+   HYPRE_UNUSED_VAR(f);
+   HYPRE_UNUSED_VAR(u);
 
-   if (!pcd_data)
-   {
-      hypre_error_in_arg(1);
-      return hypre_error_flag;
-   }
    hypre_SolverResetIsSetup(&pcd_data->base);
-   if (!pcd_data->Fp || !pcd_data->Ap || !pcd_data->Mp)
-   {
-      hypre_error_w_msg(HYPRE_ERROR_ARG, "MGR PCD requires Fp, Ap, and Mp operators!");
-      return hypre_error_flag;
-   }
-   if (!A)
-   {
-      A = pcd_data->Ap;
-   }
-   bad = !hypre_MGRPCDMatchingMatrix(A, A) ||
-         !hypre_MGRPCDMatchingMatrix(A, pcd_data->Fp) ||
+   /* The pressure operators must match MGR's coarse operator A */
+   bad = !hypre_MGRPCDMatchingMatrix(A, pcd_data->Fp) ||
          !hypre_MGRPCDMatchingMatrix(A, pcd_data->Ap) ||
-         !hypre_MGRPCDMatchingMatrix(A, pcd_data->Mp) ||
-         (f && !hypre_MGRPCDMatchingVector(A, f)) ||
-         (u && !hypre_MGRPCDMatchingVector(A, u));
+         !hypre_MGRPCDMatchingMatrix(A, pcd_data->Mp);
    hypre_MPI_Allreduce(&bad, &any_bad, 1, HYPRE_MPI_INT, hypre_MPI_MAX,
                        hypre_ParCSRMatrixComm(A));
    if (any_bad)
    {
       hypre_error_w_msg(HYPRE_ERROR_ARG,
-                        "MGR PCD requires square operators and vectors with matching partitions and memory locations!");
+                        "MGR PCD requires square operators with matching communicators, partitions, and memory locations!");
       return hypre_error_flag;
    }
 
@@ -364,7 +324,6 @@ hypre_MGRPCDSetup(void *pcd_vdata, hypre_ParCSRMatrix *A,
     * Rebuild owned data on every setup; only injected solvers may request reuse
     * (hypre_SolverSetSetupReuse, or e.g. BoomerAMG's setup type 0). */
    hypre_MGRPCDDestroyInternals(pcd_data);
-   pcd_data->r_work = hypre_MGRPCDCreateVector(A);
    pcd_data->z_work = hypre_MGRPCDCreateVector(A);
    pcd_data->w_work = hypre_MGRPCDCreateVector(A);
 
@@ -390,8 +349,8 @@ hypre_MGRPCDSetup(void *pcd_vdata, hypre_ParCSRMatrix *A,
       }
    }
    else if (!hypre_SolverSetupReuseRequested((hypre_Solver *) pcd_data->mp_solver) &&
-            hypre_MGRPCDCall(pcd_data->mp_setup, pcd_data->mp_solver, pcd_data->Mp,
-                             pcd_data->r_work, pcd_data->z_work))
+            hypre_MGRPCDCall(1, pcd_data->mp_solver, pcd_data->Mp,
+                             pcd_data->w_work, pcd_data->z_work))
    {
       return hypre_error_flag;
    }
@@ -400,15 +359,16 @@ hypre_MGRPCDSetup(void *pcd_vdata, hypre_ParCSRMatrix *A,
    {
       pcd_data->ap_solver = (HYPRE_Solver) hypre_BoomerAMGCreate();
       pcd_data->ap_solver_owned = 1;
-      pcd_data->ap_setup = (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_BoomerAMGSetup;
-      pcd_data->ap_solve = (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_BoomerAMGSolve;
       /* Otherwise default options: a single V-cycle */
       hypre_BoomerAMGSetMaxIter(pcd_data->ap_solver, 1);
       hypre_BoomerAMGSetTol(pcd_data->ap_solver, 0.0);
+      /* Pressure coarse operators may have small pivots after device/MPI
+       * coarsening; factor with pivoting rather than nonpivoted elimination. */
+      hypre_BoomerAMGSetCycleRelaxType(pcd_data->ap_solver, 99, 3);
    }
    if (!hypre_SolverSetupReuseRequested((hypre_Solver *) pcd_data->ap_solver) &&
-       hypre_MGRPCDCall(pcd_data->ap_setup, pcd_data->ap_solver, pcd_data->Ap,
-                        pcd_data->r_work, pcd_data->z_work))
+       hypre_MGRPCDCall(1, pcd_data->ap_solver, pcd_data->Ap,
+                        pcd_data->w_work, pcd_data->z_work))
    {
       return hypre_error_flag;
    }
@@ -416,85 +376,62 @@ hypre_MGRPCDSetup(void *pcd_vdata, hypre_ParCSRMatrix *A,
    return hypre_error_flag;
 }
 
-/* Apply a linear coarse preconditioner: u = schur_sign * PCD * f. MGR supplies a
- * zero initial correction; no coarse residual matvec is needed here. */
+/* Mp^{-1} b: the injected solver or the (lumped) mass diagonal scaling */
+static HYPRE_Int
+hypre_MGRPCDMassSolve(hypre_MGRPCDData *pcd_data, hypre_ParVector *b, hypre_ParVector *x)
+{
+   if (pcd_data->mp_solver)
+   {
+      return hypre_MGRPCDCall(0, pcd_data->mp_solver, pcd_data->Mp, b, x);
+   }
+   hypre_ParVectorSetZeros(x);
+   hypre_ParVectorPointwiseDivpy(b, pcd_data->mass_diag, x);
+   return 0;
+}
+
+/* Apply a linear coarse preconditioner: u = schur_sign * PCD * f. The initial
+ * value of u is ignored; no coarse residual matvec is needed here. */
 HYPRE_Int
 hypre_MGRPCDSolve(void *pcd_vdata, hypre_ParCSRMatrix *A,
                   hypre_ParVector *f, hypre_ParVector *u)
 {
    hypre_MGRPCDData *pcd_data = (hypre_MGRPCDData *) pcd_vdata;
-   hypre_ParVector *r, *z, *w;
-#if defined(HYPRE_DEBUG)
-   HYPRE_Int bad, any_bad;
-#endif
+   hypre_ParVector  *z = pcd_data->z_work;
+   hypre_ParVector  *w = pcd_data->w_work;
    HYPRE_UNUSED_VAR(A);
 
-   if (!pcd_data || !hypre_SolverSetupIsDone(&pcd_data->base))
+   if (!hypre_SolverSetupIsDone(&pcd_data->base))
    {
       hypre_error_w_msg(HYPRE_ERROR_GENERIC, "MGR PCD solver has not been set up!");
       return hypre_error_flag;
    }
-#if defined(HYPRE_DEBUG)
-   /* Setup validates the MGR vectors collectively. Keep direct-call checks in
-    * debug builds without adding a reduction to every production cycle. */
-   bad = !hypre_MGRPCDMatchingVector(pcd_data->Ap, f) ||
-         !hypre_MGRPCDMatchingVector(pcd_data->Ap, u);
-   hypre_MPI_Allreduce(&bad, &any_bad, 1, HYPRE_MPI_INT, hypre_MPI_MAX,
-                       hypre_ParCSRMatrixComm(pcd_data->Ap));
-   if (any_bad)
-   {
-      hypre_error_w_msg(HYPRE_ERROR_ARG, "MGR PCD solve vectors do not match the pressure operators!");
-      return hypre_error_flag;
-   }
-#endif
-   r = pcd_data->r_work;
-   z = pcd_data->z_work;
-   w = pcd_data->w_work;
-   hypre_ParVectorCopy(f, r);
 
    if (pcd_data->apply_order == 0)
    {
-      hypre_ParVectorSetZeros(z);
-      if (hypre_MGRPCDCall(pcd_data->ap_solve, pcd_data->ap_solver, pcd_data->Ap, r, z))
+      /* u = Mp^{-1} Fp Ap^{-1} f */
+      if (hypre_MGRPCDCall(0, pcd_data->ap_solver, pcd_data->Ap, f, z))
       {
          return hypre_error_flag;
       }
       hypre_ParCSRMatrixMatvec(1.0, pcd_data->Fp, z, 0.0, w);
-      hypre_ParVectorSetZeros(r);
-      if (pcd_data->mp_solver)
-      {
-         if (hypre_MGRPCDCall(pcd_data->mp_solve, pcd_data->mp_solver, pcd_data->Mp, w, r))
-         {
-            return hypre_error_flag;
-         }
-      }
-      else
-      {
-         hypre_ParVectorPointwiseDivpy(w, pcd_data->mass_diag, r);
-      }
-   }
-   else
-   {
-      hypre_ParVectorSetZeros(w);
-      if (pcd_data->mp_solver)
-      {
-         if (hypre_MGRPCDCall(pcd_data->mp_solve, pcd_data->mp_solver, pcd_data->Mp, r, w))
-         {
-            return hypre_error_flag;
-         }
-      }
-      else
-      {
-         hypre_ParVectorPointwiseDivpy(r, pcd_data->mass_diag, w);
-      }
-      hypre_ParCSRMatrixMatvec(1.0, pcd_data->Fp, w, 0.0, z);
-      hypre_ParVectorSetZeros(r);
-      if (hypre_MGRPCDCall(pcd_data->ap_solve, pcd_data->ap_solver, pcd_data->Ap, z, r))
+      if (hypre_MGRPCDMassSolve(pcd_data, w, u))
       {
          return hypre_error_flag;
       }
    }
-   hypre_ParVectorCopy(r, u);
+   else
+   {
+      /* u = Ap^{-1} Fp Mp^{-1} f */
+      if (hypre_MGRPCDMassSolve(pcd_data, f, w))
+      {
+         return hypre_error_flag;
+      }
+      hypre_ParCSRMatrixMatvec(1.0, pcd_data->Fp, w, 0.0, z);
+      if (hypre_MGRPCDCall(0, pcd_data->ap_solver, pcd_data->Ap, z, u))
+      {
+         return hypre_error_flag;
+      }
+   }
    hypre_ParVectorScale((HYPRE_Complex) pcd_data->schur_sign, u);
    return hypre_error_flag;
 }

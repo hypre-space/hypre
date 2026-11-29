@@ -458,6 +458,17 @@ hypre_GaussElimSolve(hypre_ParAMGData *amg_data,
                      HYPRE_Int         level,
                      HYPRE_Int         solver_type)
 {
+   /* Lazy setup may allocate the dense solver arrays and communicator.
+    * Resolve it before taking local snapshots of those fields. */
+   if (hypre_ParAMGDataGSSetup(amg_data) == 0)
+   {
+      hypre_GaussElimSetup(amg_data, level, solver_type);
+      if (!hypre_ParAMGDataGSSetup(amg_data))
+      {
+         return hypre_error_flag;
+      }
+   }
+
    hypre_ParCSRMatrix   *A                  = hypre_ParAMGDataAArray(amg_data)[level];
    HYPRE_Int             first_row_index    = (HYPRE_Int) hypre_ParCSRMatrixFirstRowIndex(A);
    HYPRE_Int             global_num_rows    = (HYPRE_Int) hypre_ParCSRMatrixGlobalNumRows(A);
@@ -504,12 +515,6 @@ hypre_GaussElimSolve(hypre_ParAMGData *amg_data,
    /*-----------------------------------------------------------------
     *  Sanity checks
     *-----------------------------------------------------------------*/
-
-   /* Call setup if not done before */
-   if (hypre_ParAMGDataGSSetup(amg_data) == 0)
-   {
-      hypre_GaussElimSetup(amg_data, level, solver_type);
-   }
 
    /* Check for relaxation type */
    if (solver_type != 9  && solver_type != 99 && solver_type != 199 &&

@@ -35,7 +35,6 @@ void Euclid_dhCreate(Euclid_dh *ctxOUT)
      (struct _mpi_interface_dh*)MALLOC_DH(sizeof(struct _mpi_interface_dh)); CHECK_V_ERROR;
   *ctxOUT = ctx;
 
-  ctx->base = (hypre_Solver) {0};
   ctx->isSetup = false;
 
   ctx->rho_init = 2.0;

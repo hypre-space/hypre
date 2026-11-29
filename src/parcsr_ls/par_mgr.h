@@ -41,8 +41,7 @@
 
 typedef struct
 {
-   /* Base solver info (must be first member): MGR treats coarse grid solvers
-    * as hypre_Solver* to query/reset setup state. */
+   /* Base solver data structure (must be first) */
    hypre_Solver         base;
 
    /* User-provided operators (not owned) */
@@ -56,21 +55,15 @@ typedef struct
                                             injected. 0: lumped; 1: diag(Mp) */
    HYPRE_Int            schur_sign;      /* -1 (default) or +1 */
 
-   /* Ap solver: injected (not owned) or internal default BoomerAMG (owned) */
+   /* Sub-solvers, called through their base callbacks. Ap: injected (not
+    * owned) or internal default BoomerAMG (owned). Mp: injected (not owned);
+    * when absent, the (lumped) mass diagonal scaling below is used */
    HYPRE_Solver         ap_solver;
    HYPRE_Int            ap_solver_owned;
-   HYPRE_Int          (*ap_solve)(void*, void*, void*, void*);
-   HYPRE_Int          (*ap_setup)(void*, void*, void*, void*);
-
-   /* Mp solver: injected (not owned); when absent, the (lumped) mass
-    * diagonal scaling below is used */
    HYPRE_Solver         mp_solver;
-   HYPRE_Int          (*mp_solve)(void*, void*, void*, void*);
-   HYPRE_Int          (*mp_setup)(void*, void*, void*, void*);
 
    /* Internal data (owned) */
    hypre_ParVector     *mass_diag;       /* (lumped) mass diagonal */
-   hypre_ParVector     *r_work;
    hypre_ParVector     *z_work;
    hypre_ParVector     *w_work;
 } hypre_MGRPCDData;

@@ -61,9 +61,9 @@ PCD coarse grid correction
 ``HYPRE_MGRPCDSetOperators`` installs the internally owned pressure
 convection-diffusion (PCD) coarse solver, replacing any other coarse solver.
 Supply the pressure convection-diffusion operator ``Fp``, Laplacian ``Ap``, and
-mass matrix ``Mp`` with the same row and column partitions and memory location
-as the MGR coarse operator. The matrices remain caller-owned. Passing three NULL
-operators disables PCD and restores the default coarse solver. Calling
+mass matrix ``Mp`` with the same communicator, row and column partitions, and
+memory location as the MGR coarse operator. The matrices remain caller-owned.
+Passing three NULL operators disables PCD and restores the default coarse solver. Calling
 ``HYPRE_MGRSetCoarseSolver`` afterwards replaces PCD; call
 ``HYPRE_MGRPCDSetOperators`` again to reinstall it.
 
@@ -74,8 +74,9 @@ for a positive Schur complement convention. ``HYPRE_MGRPCDSetApplyOrder`` select
 this order (0) or ``u = -Ap^{-1} Fp Mp^{-1} f`` (1). PCD overwrites the coarse
 correction and ignores its initial value.
 
-The default Ap inverse is one BoomerAMG cycle. The default Mp inverse divides by
-lumped row sums; ``HYPRE_MGRPCDSetMassInvType`` selects row sums (0) or the
+The default Ap inverse is one BoomerAMG V-cycle with a pivoted coarse solve.
+The default Mp inverse divides by lumped row sums.
+``HYPRE_MGRPCDSetMassInvType`` selects row sums (0) or the
 diagonal (1). Setup reports an error for zero, numerically tiny, or nonfinite
 divisors. A caller-owned solver may instead be supplied using
 ``HYPRE_MGRPCDSetApSolver`` or ``HYPRE_MGRPCDSetMpSolver``. Setup rebuilds owned

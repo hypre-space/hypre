@@ -5163,8 +5163,8 @@ HYPRE_MGRSetGlobalSmootherAtLevel( HYPRE_Solver  solver,
  * (see \e HYPRE_MGRPCDSetApplyOrder and \e HYPRE_MGRPCDSetSchurSign),
  * applied as a linear preconditioner with zero initial correction. The matrices
  * are not owned by MGR and must remain valid through setup and solve. They
- * must follow MGR's coarse grid partitioning, including matching column
- * partitions and memory locations.
+ * must match the communicator, row and column partitions, and memory
+ * location of MGR's coarse grid matrix.
  * Setup rebuilds internally owned components even when matrix addresses are
  * unchanged. Passing all three operators as NULL disables PCD and restores
  * the default coarse solver. Injected solvers and options are retained.
@@ -5185,7 +5185,7 @@ HYPRE_Int HYPRE_MGRPCDSetOperators( HYPRE_Solver solver,
 /**
  * (Optional) Set a caller-owned solver for the pressure Laplacian
  * (\f$A_p\f$) solves of the PCD coarse grid correction. When not set,
- * an internal BoomerAMG hierarchy with default options is used (single V-cycle).
+ * the default is one BoomerAMG V-cycle with a pivoted coarse solve.
  * Injected solvers must embed hypre_Solver as their first member. Their setup
  * callback is called at every MGR setup; hierarchy reuse is controlled by the
  * injected solver's own options. For an injected BoomerAMG solver and unchanged

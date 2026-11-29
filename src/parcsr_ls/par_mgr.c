@@ -159,8 +159,7 @@ hypre_MGRCreate(void)
 
 /*--------------------------------------------------------------------------
  * This function performs two tasks:
- *   1) Destroy coarse grid solver if MGR owns it. PCD is only detached, since
- *      its configuration lives as long as MGR.
+ *   1) Destroy coarse grid solver if MGR owns it.
  *   2) Clear MGR's coarse grid solver ownership/bookkeeping.
  *--------------------------------------------------------------------------*/
 
@@ -171,8 +170,7 @@ hypre_MGRReleaseCoarseGridSolver( void *mgr_vdata )
 
    if ((mgr_data -> coarse_grid_solver))
    {
-      if ((mgr_data -> coarse_grid_solver_owner) == HYPRE_MGR_SOLVER_OWNER_INTERNAL &&
-          (void *) mgr_data->coarse_grid_solver != (void *) mgr_data->pcd_data)
+      if ((mgr_data -> coarse_grid_solver_owner) == HYPRE_MGR_SOLVER_OWNER_INTERNAL)
       {
          hypre_BoomerAMGDestroy((mgr_data -> coarse_grid_solver));
       }

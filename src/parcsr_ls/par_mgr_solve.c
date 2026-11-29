@@ -14,9 +14,6 @@
 #include "par_mgr.h"
 #include "par_amg.h"
 
-/*--------------------------------------------------------------------
- * hypre_MGRSolve
- *--------------------------------------------------------------------*/
 /*--------------------------------------------------------------------------
  * Whether to measure the residual of a non-AMG coarse solver, which does not
  * report it. This costs a matvec and reductions, so it is done only when the
@@ -41,24 +38,23 @@ hypre_MGRCoarseRelResidualNorm( hypre_ParCSRMatrix *A,
                                 hypre_ParVector    *u,
                                 hypre_ParVector    *work )
 {
-   HYPRE_Real  rhs_norm = hypre_sqrt(hypre_ParVectorInnerProd(f, f));
-   HYPRE_Real  resnorm;
+   hypre_ParVector *r = work ? work : hypre_ParVectorCloneDeep_v2(f, hypre_ParVectorMemoryLocation(f));
+   HYPRE_Real       rhs_norm = hypre_sqrt(hypre_ParVectorInnerProd(f, f));
+   HYPRE_Real       resnorm;
 
-   if (work)
+   hypre_ParCSRMatrixMatvecOutOfPlace(-1.0, A, u, 1.0, f, r);
+   resnorm = hypre_sqrt(hypre_ParVectorInnerProd(r, r));
+   if (!work)
    {
-      hypre_ParCSRMatrixMatvecOutOfPlace(-1.0, A, u, 1.0, f, work);
-      resnorm = hypre_sqrt(hypre_ParVectorInnerProd(work, work));
-   }
-   else
-   {
-      work = hypre_ParVectorCloneDeep_v2(f, hypre_ParVectorMemoryLocation(f));
-      hypre_ParCSRMatrixMatvec(-1.0, A, u, 1.0, work);
-      resnorm = hypre_sqrt(hypre_ParVectorInnerProd(work, work));
-      hypre_ParVectorDestroy(work);
+      hypre_ParVectorDestroy(r);
    }
 
    return rhs_norm > 0.0 ? resnorm / rhs_norm : resnorm;
 }
+
+/*--------------------------------------------------------------------
+ * hypre_MGRSolve
+ *--------------------------------------------------------------------*/
 
 HYPRE_Int
 hypre_MGRSolve( void               *mgr_vdata,
