@@ -637,10 +637,6 @@ hypre_MGRBuildBlockJacobiP( hypre_ParCSRMatrix   *A,
    {
       hypre_MGRBuildBlockJacobiWp(A_FF, A_FC, blk_size, &Wp_tmp);
       hypre_MGRBuildPFromWp(A, Wp_tmp, CF_marker, P_ptr);
-
-      hypre_ParCSRMatrixDeviceColMapOffd(Wp_tmp) = NULL;
-      hypre_ParCSRMatrixColMapOffd(Wp_tmp)       = NULL;
-
       hypre_ParCSRMatrixDestroy(Wp_tmp);
    }
    else

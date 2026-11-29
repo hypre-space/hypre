@@ -3988,7 +3988,10 @@ hypre_CSRMatrixTriLowerUpperSolveRocsparse(char              uplo,
                                                               rocsparse_solve_policy_auto,
                                                               buffer) );
 
-         status = rocsparse_csrsv_zero_pivot(handle, descr,
+         /* An implicit unit diagonal has no zero pivot, including when
+          * diagonal entries are absent from the stored lower factor. */
+         status = unit_diag ? rocsparse_status_success :
+                  rocsparse_csrsv_zero_pivot(handle, descr,
                                              hypre_CsrsvDataInfoL(csrsv_data),
                                              &structural_zero);
          if (rocsparse_status_zero_pivot == status)
