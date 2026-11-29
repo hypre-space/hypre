@@ -42,7 +42,7 @@
 #cmakedefine HYPRE_USING_DEVICE_MALLOC_ASYNC 1
 
 /* Use Thrust par_nosync policy */
-#cmakedefine HYPRE_ENABLE_THRUST_NOSYNC 1
+#cmakedefine HYPRE_USING_THRUST_NOSYNC 1
 
 /* Use GPU-aware MPI */
 #cmakedefine HYPRE_USING_GPU_AWARE_MPI 1
@@ -82,6 +82,9 @@
 
 /* Use OpenMP */
 #cmakedefine HYPRE_USING_OPENMP 1
+
+/* Use thread-local storage for global state */
+#cmakedefine HYPRE_USING_THREAD_LOCAL 1
 
 /* Use Caliper instrumentation */
 #cmakedefine HYPRE_USING_CALIPER 1

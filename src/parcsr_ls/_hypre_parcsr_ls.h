@@ -809,8 +809,8 @@ typedef struct
 
 typedef struct
 {
-   /* Base solver data structure (must be first) */
-   hypre_Solver base;
+   /* Base solver data structure */
+   hypre_Solver               base;
 
    /* The underlying AMG hierarchy */
    hypre_ParAMGData          *amg_data;
@@ -956,7 +956,7 @@ typedef struct hypre_ParFSAIData_struct
  *--------------------------------------------------------------------------*/
 typedef struct
 {
-   /* Base solver data structure (must be first) */
+   /* Base solver data structure */
    hypre_Solver base;
 
    /* Space dimension (2 or 3) */
@@ -3354,8 +3354,8 @@ HYPRE_Int hypre_MGRBuildInterp( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF,
                                 HYPRE_Int num_sweeps_post, hypre_ParCSRMatrix **Wp_ptr,
                                 hypre_ParCSRMatrix **P_ptr );
 HYPRE_Int hypre_MGRBuildRestrict( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF,
-                                  hypre_ParCSRMatrix *A_FC, hypre_ParCSRMatrix *A_CF,
-                                  hypre_IntArray *CF_marker, HYPRE_BigInt *num_cpts_global,
+                                  hypre_ParCSRMatrix *A_CF, hypre_IntArray *CF_marker,
+                                  HYPRE_BigInt *num_cpts_global,
                                   HYPRE_Real trunc_factor, HYPRE_Int max_elmts,
                                   HYPRE_Real strong_threshold, HYPRE_Real max_row_sum,
                                   HYPRE_Int blk_size, HYPRE_Int method,

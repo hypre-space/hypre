@@ -274,6 +274,11 @@ For GPU-specific options, see the :ref:`gpu_build` section below.
        | (default is off)
      - ``--enable-hopscotch``
      - ``-DHYPRE_ENABLE_HOPSCOTCH=ON``
+   * - | Thread-local global state
+       | (re-entrant; not with OpenMP)
+       | (default is off)
+     - ``--enable-thread-local``
+     - ``-DHYPRE_ENABLE_THREAD_LOCAL=ON``
    * - | Fortran Support
        | (default is on)
      - ``--enable-fortran``
@@ -425,10 +430,10 @@ build systems.
        | (default is off)
      - ``--enable-device-malloc-async``
      - ``-DHYPRE_ENABLE_DEVICE_MALLOC_ASYNC=ON``
-   * - | Thrust async execution
-       | (default is off)
-     - ``--enable-thrust-async``
-     - ``-DHYPRE_ENABLE_THRUST_ASYNC=ON``
+   * - | Thrust ``par_nosync`` policy
+       | (default is off, requires **CUDA** 12+ or **ROCm** 5.3+)
+     - ``--enable-thrust-nosync``
+     - ``-DHYPRE_ENABLE_THRUST_NOSYNC=ON``
    * - | cuSPARSE Support
        | (default is on, **CUDA** only)
      - ``--enable-cusparse``

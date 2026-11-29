@@ -13,7 +13,7 @@
  *--------------------------------------------------------------------------*/
 typedef struct
 {
-   /* Base solver data structure (must be first) */
+   /* Base solver data structure */
    hypre_Solver base;
 
    /* Face element (RT0) stiffness matrix */
