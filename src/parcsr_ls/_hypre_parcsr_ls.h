@@ -1634,6 +1634,8 @@ typedef struct hypre_ParNSHData_struct
 
 typedef struct
 {
+   hypre_Solver    base;
+
    /* Common parameters */
    HYPRE_Int      variant;
    HYPRE_Int      domain_type;
