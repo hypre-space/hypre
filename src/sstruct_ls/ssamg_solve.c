@@ -387,6 +387,18 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
       hypre_GpuProfilingPopRange();
       HYPRE_ANNOTATE_REGION_END("%s", "Relaxation");
 
+      /* log the residual after the completed V-cycle, so that the slot
+         read by the getter and the log is initialized when max_iter is hit */
+      if ((tol > 0.0) && (logging > 0))
+      {
+         hypre_SStructMatvecCompute(matvec_data_l[0],
+                                    -1.0, A_l[0], x_l[0],
+                                     1.0, b_l[0], r_l[0]);
+         hypre_SStructInnerProd(r_l[0], r_l[0], &r_dot_r);
+         norms[i + 1]     = sqrt(r_dot_r);
+         rel_norms[i + 1] = sqrt(r_dot_r / b_dot_b);
+      }
+
 #ifdef DEBUG_SOLVE
       hypre_sprintf(filename, "ssamg_xpostf.i%02d.l%02d", i, 0);
       HYPRE_SStructVectorPrint(filename, x_l[0], 0);
