@@ -37,6 +37,8 @@ hypre_MGRSetup( void               *mgr_vdata,
    hypre_ParCSRMatrix  *R  = NULL;
    hypre_ParCSRMatrix  *P = NULL;
    hypre_ParCSRMatrix  *S = NULL;
+   HYPRE_Int            err_prev = 0;
+   HYPRE_Int            aff_is_amg;
    hypre_ParCSRMatrix  *Wp = NULL;
    hypre_ParCSRMatrix  *Wr = NULL;
 
@@ -107,11 +109,6 @@ hypre_MGRSetup( void               *mgr_vdata,
    // VPM: Do we need both frelax_diaginv and level_diaginv?
 
    HYPRE_Solver      default_cg_solver;
-   HYPRE_Int (*cgrid_solver_setup)(void*, void*, void*, void*) =
-      (HYPRE_Int (*)(void*, void*, void*, void*)) (mgr_data -> coarse_grid_solver_setup);
-
-   HYPRE_Int (*cgrid_solver_solve)(void*, void*, void*, void*) =
-      (HYPRE_Int (*)(void*, void*, void*, void*)) (mgr_data -> coarse_grid_solver_solve);
 
    HYPRE_Int    *level_smooth_type =  (mgr_data -> level_smooth_type);
    HYPRE_Int    *level_smooth_iters = (mgr_data -> level_smooth_iters);
@@ -145,6 +142,8 @@ hypre_MGRSetup( void               *mgr_vdata,
 #endif
    char        region_name[1024], level_name[1024];
    char        msg[2048];
+
+   hypre_SolverResetIsSetup((hypre_Solver *) mgr_vdata);
 
    /* Validate user-provided coarse operators before setup opens profiling
       ranges or allocates hierarchy data. */
@@ -231,30 +230,32 @@ hypre_MGRSetup( void               *mgr_vdata,
          default_cg_solver = (mgr_data -> coarse_grid_solver);
          hypre_BoomerAMGSetMaxIter(default_cg_solver, (mgr_data -> max_iter));
          hypre_BoomerAMGSetRelaxOrder(default_cg_solver, 1);
-         hypre_BoomerAMGSetPrintLevel(default_cg_solver, 3);
-
-         /* set setup and solve functions */
-         cgrid_solver_setup = (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_BoomerAMGSetup;
-         cgrid_solver_solve = (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_BoomerAMGSolve;
-         (mgr_data -> coarse_grid_solver_setup) = cgrid_solver_setup;
-         (mgr_data -> coarse_grid_solver_solve) = cgrid_solver_solve;
+         hypre_BoomerAMGSetPrintLevel(default_cg_solver, mgr_data -> cg_print_level);
          (mgr_data -> coarse_grid_solver) = default_cg_solver;
       }
 
       /* keep reserved coarse indexes to coarsest grid */
-      if (reserved_coarse_size > 0)
+      if (reserved_coarse_size > 0 &&
+          hypre_SolverSetup((hypre_Solver *)(mgr_data -> coarse_grid_solver)) ==
+          (HYPRE_PtrToSolverFcn) HYPRE_BoomerAMGSetup)
       {
          HYPRE_BoomerAMGSetCPoints((mgr_data ->coarse_grid_solver), 25, reserved_coarse_size,
                                    reserved_coarse_indexes);
       }
 
       /* setup coarse grid solver */
-      cgrid_solver_setup((mgr_data -> coarse_grid_solver), A, f, u);
+      HYPRE_SolverSetup((mgr_data -> coarse_grid_solver),
+                        (HYPRE_Matrix) A, (HYPRE_Vector) f, (HYPRE_Vector) u);
       (mgr_data -> num_coarse_levels) = 0;
 
       hypre_GpuProfilingPopRange();
       hypre_GpuProfilingPopRange();
       HYPRE_ANNOTATE_FUNC_END;
+
+      if (!hypre_error_flag)
+      {
+         hypre_SolverSetIsSetup((hypre_Solver *) mgr_vdata);
+      }
 
       return hypre_error_flag;
    }
@@ -926,7 +927,7 @@ hypre_MGRSetup( void               *mgr_vdata,
          block_jacobi_bsize = level_blk_size - block_num_coarse_indexes[lev];
       }
 
-      if (block_jacobi_bsize == 1 && interp_type[lev] == 12)
+      if (block_jacobi_bsize <= 1 && interp_type[lev] == 12)
       {
          interp_type[lev] = 2;
       }
@@ -948,16 +949,46 @@ hypre_MGRSetup( void               *mgr_vdata,
       P_array[lev] = P;
 
       /* Build Restriction operator */
-      if (block_jacobi_bsize == 1 && restrict_type[lev] == 12)
+      if (block_jacobi_bsize <= 1 && restrict_type[lev] == 12)
       {
          restrict_type[lev] = 2;
       }
-      hypre_MGRBuildRestrict(A_array[lev], A_FF, A_FC, A_CF, CF_marker_array[lev],
+      err_prev = HYPRE_GetError();
+      R  = NULL;
+      RT = NULL;
+      hypre_MGRBuildRestrict(A_array[lev], A_FF, A_CF, CF_marker_array[lev],
                              coarse_pnts_global, trunc_factor, P_max_elmts[lev],
                              strong_threshold, max_row_sum, block_jacobi_bsize,
                              restrict_type[lev], &Wr, &R, &RT);
       R_array[lev]  = R;
       RT_array[lev] = RT;
+
+      /* Exit early if the prolongation or restriction operator could not be built */
+      if (HYPRE_GetError() != err_prev || !P ||
+          (restrict_type[lev] == 14 || restrict_type[lev] == 15 ? !R : !RT))
+      {
+         hypre_ParCSRMatrixDestroy(A_FF);
+         hypre_ParCSRMatrixDestroy(A_FC);
+         hypre_ParCSRMatrixDestroy(A_CF);
+         hypre_ParCSRMatrixDestroy(A_CC);
+         hypre_ParCSRMatrixDestroy(Wr);
+         hypre_ParCSRMatrixDestroy(Wp);
+         hypre_ParCSRMatrixDestroy(S);
+         hypre_IntArrayDestroy(FC_marker);
+         for (i = 0; i < max_num_coarse_levels; i++)
+         {
+            hypre_TFree(level_coarse_indexes[i], HYPRE_MEMORY_HOST);
+         }
+         hypre_TFree(level_coarse_indexes, HYPRE_MEMORY_HOST);
+         hypre_TFree(level_coarse_size, HYPRE_MEMORY_HOST);
+         (mgr_data -> num_coarse_levels) = lev + 1;
+         hypre_GpuProfilingPopRange();
+         hypre_GpuProfilingPopRange();
+         HYPRE_ANNOTATE_REGION_END("%s", level_name);
+         HYPRE_ANNOTATE_FUNC_END;
+         hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Detected issue during restriction setup!");
+         return hypre_error_flag;
+      }
 
       /* Use block Jacobi F-relaxation with block Jacobi interpolation */
       hypre_sprintf(region_name, "F-Relax");
@@ -1102,11 +1133,21 @@ hypre_MGRSetup( void               *mgr_vdata,
 
                aff_base = (hypre_Solver*) aff_solver[lev];
 
-               if (hypre_SolverSetupReuseRequested(aff_base))
+               aff_is_amg = (hypre_SolverSetup(aff_base) ==
+                             (HYPRE_PtrToSolverFcn) HYPRE_BoomerAMGSetup);
+
+               /* Reuse needs an existing setup: a BoomerAMG without a hierarchy
+                * falls through to a regular setup below. */
+               if (hypre_SolverSetupReuseRequested(aff_base) &&
+                   !(aff_is_amg && !hypre_ParAMGDataAArray((hypre_ParAMGData*) aff_solver[lev])))
                {
                   /* Reuse explicitly requested by the application. Keep the
                    * existing child solver setup and only update A_FF above so
                    * the solve path has the current F-block matrix pointer. */
+                  if (aff_is_amg)
+                  {
+                     hypre_ParAMGDataAArray((hypre_ParAMGData*) aff_solver[lev])[0] = A_FF;
+                  }
                }
                else if (legacy_fsolver)
                {
@@ -1418,17 +1459,13 @@ hypre_MGRSetup( void               *mgr_vdata,
       hypre_BoomerAMGSetTol(default_cg_solver, 0.0);
       hypre_BoomerAMGSetRelaxOrder(default_cg_solver, 1);
       hypre_BoomerAMGSetPrintLevel(default_cg_solver, mgr_data -> cg_print_level);
-
-      /* set setup and solve functions */
-      cgrid_solver_setup = (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_BoomerAMGSetup;
-      cgrid_solver_solve = (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_BoomerAMGSolve;
-      (mgr_data -> coarse_grid_solver_setup) = cgrid_solver_setup;
-      (mgr_data -> coarse_grid_solver_solve) = cgrid_solver_solve;
       (mgr_data -> coarse_grid_solver) = default_cg_solver;
    }
 
    /* keep reserved coarse indexes to coarsest grid */
-   if (reserved_coarse_size > 0 && lvl_to_keep_cpoints == 0)
+   if (reserved_coarse_size > 0 && lvl_to_keep_cpoints == 0 &&
+       hypre_SolverSetup((hypre_Solver *)(mgr_data -> coarse_grid_solver)) ==
+       (HYPRE_PtrToSolverFcn) HYPRE_BoomerAMGSetup)
    {
       ilower = hypre_ParCSRMatrixFirstRowIndex(A_array[num_c_levels]);
       for (i = 0; i < reserved_coarse_size; i++)
@@ -1446,13 +1483,24 @@ hypre_MGRSetup( void               *mgr_vdata,
    HYPRE_ANNOTATE_REGION_BEGIN("%s", region_name);
 
    {
+      hypre_Solver *cg_base   = (hypre_Solver *)(mgr_data -> coarse_grid_solver);
+      HYPRE_Int     cg_is_amg = (hypre_SolverSetup(cg_base) ==
+                                 (HYPRE_PtrToSolverFcn) HYPRE_BoomerAMGSetup);
+
+      /* Reuse needs an existing setup: a BoomerAMG without a hierarchy is set up */
       if (use_default_cgrid_solver ||
-          !hypre_SolverSetupReuseRequested((hypre_Solver *)(mgr_data -> coarse_grid_solver)))
+          !hypre_SolverSetupReuseRequested(cg_base) ||
+          (cg_is_amg && !hypre_ParAMGDataAArray((hypre_ParAMGData*) cg_base)))
       {
-         cgrid_solver_setup((mgr_data -> coarse_grid_solver),
-                            A_array[num_c_levels],
-                            F_array[num_c_levels],
-                            U_array[num_c_levels]);
+         HYPRE_SolverSetup((mgr_data -> coarse_grid_solver),
+                           (HYPRE_Matrix) A_array[num_c_levels],
+                           (HYPRE_Vector) F_array[num_c_levels],
+                           (HYPRE_Vector) U_array[num_c_levels]);
+      }
+      else if (cg_is_amg)
+      {
+         hypre_ParAMGDataAArray((hypre_ParAMGData*) (mgr_data -> coarse_grid_solver))[0] =
+            A_array[num_c_levels];
       }
    }
 
@@ -1614,6 +1662,11 @@ hypre_MGRSetup( void               *mgr_vdata,
    hypre_MemoryPrintUsage(comm, hypre_HandleLogLevel(hypre_handle()), "MGR setup end", 0);
    hypre_GpuProfilingPopRange();
    HYPRE_ANNOTATE_FUNC_END;
+
+   if (!hypre_error_flag)
+   {
+      hypre_SolverSetIsSetup((hypre_Solver *) mgr_vdata);
+   }
 
    return hypre_error_flag;
 }

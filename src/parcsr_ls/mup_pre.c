@@ -2950,6 +2950,24 @@ HYPRE_BoomerAMGSetCycleType_pre( HYPRE_Precision precision, HYPRE_Solver solver,
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
+HYPRE_BoomerAMGSetDSLUThreshold_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_Int slu_threshold )
+{
+   switch (precision)
+   {
+      case HYPRE_REAL_SINGLE:
+         return HYPRE_BoomerAMGSetDSLUThreshold_flt( solver, slu_threshold );
+      case HYPRE_REAL_DOUBLE:
+         return HYPRE_BoomerAMGSetDSLUThreshold_dbl( solver, slu_threshold );
+      case HYPRE_REAL_LONGDOUBLE:
+         return HYPRE_BoomerAMGSetDSLUThreshold_long_dbl( solver, slu_threshold );
+      default:
+         { HYPRE_Int value = 0; hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Unknown solver precision"); return value; }
+   }
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
 HYPRE_BoomerAMGSetDebugFlag_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_Int debug_flag )
 {
    switch (precision)
@@ -6254,6 +6272,78 @@ HYPRE_MGRDestroy_pre( HYPRE_Precision precision, HYPRE_Solver solver )
          return HYPRE_MGRDestroy_dbl( solver );
       case HYPRE_REAL_LONGDOUBLE:
          return HYPRE_MGRDestroy_long_dbl( solver );
+      default:
+         { HYPRE_Int value = 0; hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Unknown solver precision"); return value; }
+   }
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+HYPRE_MGRDirectSolverCreate_pre( HYPRE_Precision precision, HYPRE_Solver *solver )
+{
+   switch (precision)
+   {
+      case HYPRE_REAL_SINGLE:
+         return HYPRE_MGRDirectSolverCreate_flt( solver );
+      case HYPRE_REAL_DOUBLE:
+         return HYPRE_MGRDirectSolverCreate_dbl( solver );
+      case HYPRE_REAL_LONGDOUBLE:
+         return HYPRE_MGRDirectSolverCreate_long_dbl( solver );
+      default:
+         { HYPRE_Int value = 0; hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Unknown solver precision"); return value; }
+   }
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+HYPRE_MGRDirectSolverDestroy_pre( HYPRE_Precision precision, HYPRE_Solver solver )
+{
+   switch (precision)
+   {
+      case HYPRE_REAL_SINGLE:
+         return HYPRE_MGRDirectSolverDestroy_flt( solver );
+      case HYPRE_REAL_DOUBLE:
+         return HYPRE_MGRDirectSolverDestroy_dbl( solver );
+      case HYPRE_REAL_LONGDOUBLE:
+         return HYPRE_MGRDirectSolverDestroy_long_dbl( solver );
+      default:
+         { HYPRE_Int value = 0; hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Unknown solver precision"); return value; }
+   }
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+HYPRE_MGRDirectSolverSetup_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x )
+{
+   switch (precision)
+   {
+      case HYPRE_REAL_SINGLE:
+         return HYPRE_MGRDirectSolverSetup_flt( solver, A, b, x );
+      case HYPRE_REAL_DOUBLE:
+         return HYPRE_MGRDirectSolverSetup_dbl( solver, A, b, x );
+      case HYPRE_REAL_LONGDOUBLE:
+         return HYPRE_MGRDirectSolverSetup_long_dbl( solver, A, b, x );
+      default:
+         { HYPRE_Int value = 0; hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Unknown solver precision"); return value; }
+   }
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+HYPRE_MGRDirectSolverSolve_pre( HYPRE_Precision precision, HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x )
+{
+   switch (precision)
+   {
+      case HYPRE_REAL_SINGLE:
+         return HYPRE_MGRDirectSolverSolve_flt( solver, A, b, x );
+      case HYPRE_REAL_DOUBLE:
+         return HYPRE_MGRDirectSolverSolve_dbl( solver, A, b, x );
+      case HYPRE_REAL_LONGDOUBLE:
+         return HYPRE_MGRDirectSolverSolve_long_dbl( solver, A, b, x );
       default:
          { HYPRE_Int value = 0; hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Unknown solver precision"); return value; }
    }

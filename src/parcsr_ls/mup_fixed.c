@@ -3721,6 +3721,14 @@ hypre_BoomerAMGSetCycleType( void *data, HYPRE_Int cycle_type )
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
+hypre_BoomerAMGSetDSLUThreshold( void *data, HYPRE_Int slu_threshold )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_BoomerAMGSetDSLUThreshold)( data, slu_threshold );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
 hypre_BoomerAMGSetDebugFlag( void *data, HYPRE_Int debug_flag )
 {
    return HYPRE_CURRENTPRECISION_FUNC(hypre_BoomerAMGSetDebugFlag)( data, debug_flag );
@@ -6225,9 +6233,9 @@ hypre_MGRBuildRFromWr( hypre_IntArray *C_map, hypre_IntArray *F_map, HYPRE_BigIn
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
-hypre_MGRBuildRestrict( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF, hypre_ParCSRMatrix *A_FC, hypre_ParCSRMatrix *A_CF, hypre_IntArray *CF_marker, HYPRE_BigInt *num_cpts_global, HYPRE_Real trunc_factor, HYPRE_Int max_elmts, HYPRE_Real strong_threshold, HYPRE_Real max_row_sum, HYPRE_Int blk_size, HYPRE_Int method, hypre_ParCSRMatrix **W_ptr, hypre_ParCSRMatrix **R_ptr, hypre_ParCSRMatrix **RT_ptr )
+hypre_MGRBuildRestrict( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF, hypre_ParCSRMatrix *A_CF, hypre_IntArray *CF_marker, HYPRE_BigInt *num_cpts_global, HYPRE_Real trunc_factor, HYPRE_Int max_elmts, HYPRE_Real strong_threshold, HYPRE_Real max_row_sum, HYPRE_Int blk_size, HYPRE_Int method, hypre_ParCSRMatrix **W_ptr, hypre_ParCSRMatrix **R_ptr, hypre_ParCSRMatrix **RT_ptr )
 {
-   return HYPRE_CURRENTPRECISION_FUNC(hypre_MGRBuildRestrict)( A, A_FF, A_FC, A_CF, CF_marker, num_cpts_global, trunc_factor, max_elmts, strong_threshold, max_row_sum, blk_size, method, W_ptr, R_ptr, RT_ptr );
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_MGRBuildRestrict)( A, A_FF, A_CF, CF_marker, num_cpts_global, trunc_factor, max_elmts, strong_threshold, max_row_sum, blk_size, method, W_ptr, R_ptr, RT_ptr );
 }
 
 /*--------------------------------------------------------------------------*/
@@ -7836,6 +7844,46 @@ HYPRE_Int
 hypre_ParVectorSize( void *x )
 {
    return HYPRE_CURRENTPRECISION_FUNC(hypre_ParVectorSize)( x );
+}
+
+/*--------------------------------------------------------------------------*/
+
+void *
+hypre_SLUDistCreate( void )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_SLUDistCreate)( );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+hypre_SLUDistDestroy( void *solver )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_SLUDistDestroy)( solver );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+hypre_SLUDistSetPrintLevel( void *solver, HYPRE_Int print_level )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_SLUDistSetPrintLevel)( solver, print_level );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+hypre_SLUDistSetup( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_SLUDistSetup)( solver, A, b, x );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+hypre_SLUDistSolve( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_SLUDistSolve)( solver, A, b, x );
 }
 
 /*--------------------------------------------------------------------------*/

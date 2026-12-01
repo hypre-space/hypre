@@ -66,11 +66,15 @@ endfunction()
 # Function to set internal hypre build options
 function(set_internal_hypre_option var_prefix var_name)
   if(HYPRE_ENABLE_${var_name})
-    if(var_prefix STREQUAL "")
-      set(HYPRE_${var_name} ON CACHE INTERNAL "")
-    else()
-      set(HYPRE_${var_prefix}_${var_name} ON CACHE INTERNAL "")
-    endif()
+    set(var_value ON)
+  else()
+    set(var_value OFF)
+  endif()
+
+  if(var_prefix STREQUAL "")
+    set(HYPRE_${var_name} ${var_value} CACHE INTERNAL "")
+  else()
+    set(HYPRE_${var_prefix}_${var_name} ${var_value} CACHE INTERNAL "")
   endif()
 endfunction()
 
@@ -325,6 +329,11 @@ endfunction()
 function(setup_tpl LIBNAME)
   string(TOUPPER ${LIBNAME} LIBNAME_UPPER)
 
+  if(LIBNAME_UPPER STREQUAL "DSUPERLU")
+    setup_dsuperlu()
+    set(HYPRE_ENABLE_DSUPERLU ${HYPRE_ENABLE_DSUPERLU} PARENT_SCOPE)
+  endif()
+
   # Note we need to check for "USING" instead of "WITH" because
   # we want to allow for post-processing of build options via cmake
   if(HYPRE_USING_${LIBNAME_UPPER})
@@ -376,7 +385,7 @@ function(setup_tpl LIBNAME)
     if(TPL_${LIBNAME_UPPER}_LIBRARIES AND TPL_${LIBNAME_UPPER}_INCLUDE_DIRS)
       # Use specified TPL libraries and include dirs
       foreach(dir ${TPL_${LIBNAME_UPPER}_INCLUDE_DIRS})
-        if(NOT EXISTS ${dir})
+        if(NOT EXISTS ${dir} AND NOT (HYPRE_BUILD_DSUPERLU AND LIBNAME_UPPER STREQUAL "DSUPERLU"))
           message(FATAL_ERROR "${LIBNAME_UPPER} include directory not found: ${dir}")
         endif()
       endforeach()
@@ -389,13 +398,20 @@ function(setup_tpl LIBNAME)
           set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY BUILD_RPATH "${LIB_DIR}")
           set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY INSTALL_RPATH "${LIB_DIR}")
           list(APPEND _tpl_libdirs "${LIB_DIR}")
-        else()
+        elseif(NOT (HYPRE_BUILD_DSUPERLU AND LIBNAME_UPPER STREQUAL "DSUPERLU"))
           message(WARNING "${LIBNAME_UPPER} library not found at specified path: ${lib}")
+        else()
+          get_filename_component(LIB_DIR "${lib}" DIRECTORY)
+          list(APPEND _tpl_libdirs "${LIB_DIR}")
         endif()
       endforeach()
 
       target_link_libraries(${PROJECT_NAME} PUBLIC ${TPL_${LIBNAME_UPPER}_LIBRARIES})
-      target_include_directories(${PROJECT_NAME} PUBLIC ${TPL_${LIBNAME_UPPER}_INCLUDE_DIRS})
+      if(HYPRE_BUILD_DSUPERLU AND LIBNAME_UPPER STREQUAL "DSUPERLU")
+        target_include_directories(${PROJECT_NAME} PRIVATE ${TPL_${LIBNAME_UPPER}_INCLUDE_DIRS})
+      else()
+        target_include_directories(${PROJECT_NAME} PUBLIC ${TPL_${LIBNAME_UPPER}_INCLUDE_DIRS})
+      endif()
       # Record dependency dirs for export hints (include likely under <prefix>/include; libdir likely under <prefix>/lib)
       foreach(_d IN LISTS _tpl_libdirs TPL_${LIBNAME_UPPER}_INCLUDE_DIRS)
         if(_d)
@@ -603,6 +619,9 @@ function(setup_tpl LIBNAME)
 
     if(${LIBNAME_UPPER} STREQUAL "SUPERLU" OR ${LIBNAME_UPPER} STREQUAL "DSUPERLU" OR ${LIBNAME_UPPER} STREQUAL "UMPIRE")
       target_link_libraries(${PROJECT_NAME} PUBLIC stdc++)
+    endif()
+    if(UNIX AND LIBNAME_UPPER STREQUAL "DSUPERLU")
+      target_link_libraries(${PROJECT_NAME} PUBLIC m)
     endif()
 
     set(${LIBNAME_UPPER}_FOUND TRUE PARENT_SCOPE)
@@ -866,6 +885,84 @@ function(fixup_umpire_cuda_runtime)
     endforeach()
   endif()
 endfunction()
+
+# Configure SuperLU_DIST and optionally build it before hypre.
+macro(setup_dsuperlu)
+  if(HYPRE_BUILD_DSUPERLU)
+    set(HYPRE_ENABLE_DSUPERLU ON)
+
+    if(NOT HYPRE_ENABLE_MPI)
+      message(FATAL_ERROR "SuperLU_DIST requires MPI. Enable HYPRE_ENABLE_MPI.")
+    endif()
+
+    include(ExternalProject)
+    include(GNUInstallDirs)
+
+    set(_dsuperlu_tag "${HYPRE_DSUPERLU_VERSION}")
+    if(_dsuperlu_tag STREQUAL "latest")
+      set(_dsuperlu_tag "v9.3.2")
+    endif()
+
+    set(_dsuperlu_install_prefix "${CMAKE_INSTALL_PREFIX}/superlu_dist")
+    if(IS_ABSOLUTE "${CMAKE_INSTALL_LIBDIR}")
+      set(_dsuperlu_install_libdir "${CMAKE_INSTALL_LIBDIR}")
+    else()
+      set(_dsuperlu_install_libdir "${_dsuperlu_install_prefix}/${CMAKE_INSTALL_LIBDIR}")
+    endif()
+    set(_dsuperlu_library "${_dsuperlu_install_libdir}/${CMAKE_STATIC_LIBRARY_PREFIX}superlu_dist${CMAKE_STATIC_LIBRARY_SUFFIX}")
+    set(_dsuperlu_blas_library "${_dsuperlu_install_libdir}/${CMAKE_STATIC_LIBRARY_PREFIX}blas${CMAKE_STATIC_LIBRARY_SUFFIX}")
+    if(IS_ABSOLUTE "${CMAKE_INSTALL_INCLUDEDIR}")
+      set(_dsuperlu_include_dir "${CMAKE_INSTALL_INCLUDEDIR}")
+    else()
+      set(_dsuperlu_include_dir "${_dsuperlu_install_prefix}/${CMAKE_INSTALL_INCLUDEDIR}")
+    endif()
+
+    ExternalProject_Add(hypre_superlu_dist
+      PREFIX "${PROJECT_BINARY_DIR}/_deps/dsuperlu"
+      GIT_REPOSITORY https://github.com/xiaoyeli/superlu_dist.git
+      GIT_TAG ${_dsuperlu_tag}
+      GIT_SHALLOW TRUE
+      BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --config $<CONFIG> --target install
+      INSTALL_COMMAND ""
+      BUILD_BYPRODUCTS
+        "${_dsuperlu_library}"
+        "${_dsuperlu_blas_library}"
+      CMAKE_ARGS
+        "-DCMAKE_INSTALL_PREFIX:PATH=${_dsuperlu_install_prefix}"
+        "-DCMAKE_INSTALL_LIBDIR:STRING=${CMAKE_INSTALL_LIBDIR}"
+        "-DCMAKE_INSTALL_INCLUDEDIR:STRING=${CMAKE_INSTALL_INCLUDEDIR}"
+        "-DINSTALL_LIB_DIR:STRING=${CMAKE_INSTALL_LIBDIR}"
+        "-DINSTALL_INC_DIR:STRING=${CMAKE_INSTALL_INCLUDEDIR}"
+        "-DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}"
+        "-DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}"
+        "-DMPI_C_COMPILER:FILEPATH=${MPI_C_COMPILER}"
+        "-DBUILD_SHARED_LIBS:BOOL=OFF"
+        "-DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=ON"
+        "-DXSDK_ENABLE_Fortran:BOOL=OFF"
+        "-Denable_openmp:BOOL=OFF"
+        "-Denable_tests:BOOL=OFF"
+        "-Denable_examples:BOOL=OFF"
+        "-Denable_python:BOOL=OFF"
+        "-Denable_single:BOOL=OFF"
+        "-Denable_double:BOOL=ON"
+        "-Denable_complex16:BOOL=OFF"
+        "-DTPL_ENABLE_INTERNAL_BLASLIB:BOOL=ON"
+        "-DTPL_ENABLE_PARMETISLIB:BOOL=OFF"
+        "-DTPL_ENABLE_LAPACKLIB:BOOL=OFF"
+    )
+
+    set(TPL_DSUPERLU_INCLUDE_DIRS "${_dsuperlu_include_dir}")
+    set(TPL_DSUPERLU_LIBRARIES
+      "${_dsuperlu_library}"
+      "${_dsuperlu_blas_library}")
+    add_dependencies(${PROJECT_NAME} hypre_superlu_dist)
+  elseif(HYPRE_ENABLE_DSUPERLU AND NOT HYPRE_ENABLE_MIXED_PRECISION)
+    set(HYPRE_USING_HYPRE_BLAS OFF CACHE INTERNAL "")
+    set(HYPRE_USING_HYPRE_LAPACK OFF CACHE INTERNAL "")
+  endif()
+
+  set(HYPRE_USING_DSUPERLU ${HYPRE_ENABLE_DSUPERLU} CACHE INTERNAL "" FORCE)
+endmacro()
 
 # Optionally fetch and build Umpire prior to configuring hypre's TPLs
 function(maybe_build_umpire)

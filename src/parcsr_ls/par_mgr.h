@@ -14,6 +14,9 @@
 
 typedef struct
 {
+   /* Base solver data structure */
+   hypre_Solver          base;
+
    /* block data */
    HYPRE_Int             block_size;
    HYPRE_Int            *block_num_coarse_indexes;
@@ -83,8 +86,6 @@ typedef struct
 
    HYPRE_Solver          coarse_grid_solver;
    HYPRE_Int             coarse_grid_solver_owner;
-   HYPRE_Int           (*coarse_grid_solver_setup)(void*, void*, void*, void*);
-   HYPRE_Int           (*coarse_grid_solver_solve)(void*, void*, void*, void*);
 
    HYPRE_Int             use_default_cgrid_solver;
    HYPRE_Real            omega;
@@ -276,7 +277,6 @@ typedef struct
 #define hypre_ParMGRDataCoarseGridMethod(data)      ((data) -> coarse_grid_method)
 #define hypre_ParMGRDataCoarseGridMethodI(data, i)  ((data) -> coarse_grid_method[i])
 #define hypre_ParMGRDataCoarseGridSolver(data)      ((data) -> coarse_grid_solver)
-#define hypre_ParMGRDataCoarseGridSolverSetup(data) ((data) -> coarse_grid_solver_setup)
 #define hypre_ParMGRDataCoarseGridSolverOwner(data) ((data) -> coarse_grid_solver_owner)
 
 #endif
