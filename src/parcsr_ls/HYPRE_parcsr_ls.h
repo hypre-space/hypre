@@ -1592,7 +1592,6 @@ HYPRE_Int HYPRE_BoomerAMGSetCoordinates (HYPRE_Solver  solver,
 HYPRE_Int HYPRE_BoomerAMGGetGridHierarchy(HYPRE_Solver solver,
                                           HYPRE_Int *cgrid );
 
-#ifdef HYPRE_USING_DSUPERLU
 /**
  * HYPRE_BoomerAMGSetDSLUThreshold
  *
@@ -1601,11 +1600,11 @@ HYPRE_Int HYPRE_BoomerAMGGetGridHierarchy(HYPRE_Solver solver,
  *  to turn on use of superLU for the coarse grid solve. SuperLU is used if the
  *  coarse grid size > max_coarse_size and the grid level is < (max_num_levels - 1)
  *  (set with HYPRE_BoomerAMGSetMaxLevels(...)).
+ *  Returns an error if SuperLU_DIST support is disabled.
  **/
 
 HYPRE_Int HYPRE_BoomerAMGSetDSLUThreshold (HYPRE_Solver solver,
                                            HYPRE_Int    slu_threshold);
-#endif
 
 /**
  * (Optional) Fix C points to be kept till a specified coarse level.
@@ -4491,19 +4490,21 @@ HYPRE_Int HYPRE_ParCSRCGNRGetFinalRelativeResidualNorm(HYPRE_Solver  solver,
  * @{
  **/
 
-#ifdef HYPRE_USING_DSUPERLU
 /**
- * Create a MGR direct solver object
+ * Create an MGR direct solver object. Returns an error if SuperLU_DIST support
+ * is disabled.
  **/
 HYPRE_Int HYPRE_MGRDirectSolverCreate( HYPRE_Solver *solver );
 
 /**
  * Destroy a MGR direct solver object
+ * Returns an error if SuperLU_DIST support is disabled.
  **/
 HYPRE_Int HYPRE_MGRDirectSolverDestroy( HYPRE_Solver solver );
 
 /**
  * Setup the MGR direct solver using SuperLU_dist
+ * Returns an error if SuperLU_DIST support is disabled.
  *
  * @param solver [IN] object to be set up.
  * @param A [IN] ParCSR matrix used to construct the solver/preconditioner.
@@ -4517,6 +4518,7 @@ HYPRE_Int HYPRE_MGRDirectSolverSetup( HYPRE_Solver solver,
 
 /**
 * Solve the system using SuperLU_dist.
+* Returns an error if SuperLU_DIST support is disabled.
 *
 * @param solver [IN] solver or preconditioner object to be applied.
 * @param A [IN] ParCSR matrix, matrix of the linear system to be solved (Ignored by this function).
@@ -4527,7 +4529,6 @@ HYPRE_Int HYPRE_MGRDirectSolverSolve( HYPRE_Solver solver,
                                       HYPRE_ParCSRMatrix A,
                                       HYPRE_ParVector b,
                                       HYPRE_ParVector x );
-#endif
 
 /**
  * Create a solver object

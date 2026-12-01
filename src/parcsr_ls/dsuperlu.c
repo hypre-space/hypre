@@ -229,7 +229,7 @@ hypre_SLUDistSetup(void               *solver,
 
    hypre_DSLUDataGlobalNumRows(dslu_data) = global_num_rows;
 
-   hypre_DSLUDataBerr(dslu_data) = hypre_CTAlloc(HYPRE_Real, 1, HYPRE_MEMORY_HOST);
+   hypre_DSLUDataBerr(dslu_data) = hypre_CTAlloc(hypre_double, 1, HYPRE_MEMORY_HOST);
 
    pdgssvx(hypre_DSLUDataOptions(dslu_data),
            hypre_DSLUDataA(dslu_data),
@@ -319,6 +319,10 @@ hypre_SLUDistSolve(void               *solver,
    /* Free memory */
    if ((void*) slu_data != (void*) x_data)
    {
+      for (i = 0; i < size; i++)
+      {
+         x_data[i] = (HYPRE_Real) slu_data[i];
+      }
       hypre_TFree(slu_data, HYPRE_MEMORY_HOST);
    }
 
@@ -382,6 +386,54 @@ hypre_SLUDistDestroy(void *solver)
       hypre_TFree(dslu_data, HYPRE_MEMORY_HOST);
    }
 
+   return hypre_error_flag;
+}
+
+#else
+
+void *
+hypre_SLUDistCreate(void)
+{
+   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_DIST support is disabled");
+   return NULL;
+}
+
+HYPRE_Int
+hypre_SLUDistSetPrintLevel(void *solver, HYPRE_Int print_level)
+{
+   HYPRE_UNUSED_VAR(solver);
+   HYPRE_UNUSED_VAR(print_level);
+   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_DIST support is disabled");
+   return hypre_error_flag;
+}
+
+HYPRE_Int
+hypre_SLUDistSetup(void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x)
+{
+   HYPRE_UNUSED_VAR(solver);
+   HYPRE_UNUSED_VAR(A);
+   HYPRE_UNUSED_VAR(b);
+   HYPRE_UNUSED_VAR(x);
+   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_DIST support is disabled");
+   return hypre_error_flag;
+}
+
+HYPRE_Int
+hypre_SLUDistSolve(void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x)
+{
+   HYPRE_UNUSED_VAR(solver);
+   HYPRE_UNUSED_VAR(A);
+   HYPRE_UNUSED_VAR(b);
+   HYPRE_UNUSED_VAR(x);
+   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_DIST support is disabled");
+   return hypre_error_flag;
+}
+
+HYPRE_Int
+hypre_SLUDistDestroy(void *solver)
+{
+   HYPRE_UNUSED_VAR(solver);
+   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_DIST support is disabled");
    return hypre_error_flag;
 }
 

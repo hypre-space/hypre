@@ -3205,6 +3205,13 @@ HYPRE_Int
 hypre_BoomerAMGSetCycleType_long_dbl( void *data, HYPRE_Int cycle_type );
 
 HYPRE_Int
+hypre_BoomerAMGSetDSLUThreshold_flt( void *data, HYPRE_Int slu_threshold );
+HYPRE_Int
+hypre_BoomerAMGSetDSLUThreshold_dbl( void *data, HYPRE_Int slu_threshold );
+HYPRE_Int
+hypre_BoomerAMGSetDSLUThreshold_long_dbl( void *data, HYPRE_Int slu_threshold );
+
+HYPRE_Int
 hypre_BoomerAMGSetDebugFlag_flt( void *data, HYPRE_Int debug_flag );
 HYPRE_Int
 hypre_BoomerAMGSetDebugFlag_dbl( void *data, HYPRE_Int debug_flag );
@@ -6808,6 +6815,41 @@ HYPRE_Int
 hypre_ParVectorSize_dbl( void *x );
 HYPRE_Int
 hypre_ParVectorSize_long_dbl( void *x );
+
+void *
+hypre_SLUDistCreate_flt( void );
+void *
+hypre_SLUDistCreate_dbl( void );
+void *
+hypre_SLUDistCreate_long_dbl( void );
+
+HYPRE_Int
+hypre_SLUDistDestroy_flt( void *solver );
+HYPRE_Int
+hypre_SLUDistDestroy_dbl( void *solver );
+HYPRE_Int
+hypre_SLUDistDestroy_long_dbl( void *solver );
+
+HYPRE_Int
+hypre_SLUDistSetPrintLevel_flt( void *solver, HYPRE_Int print_level );
+HYPRE_Int
+hypre_SLUDistSetPrintLevel_dbl( void *solver, HYPRE_Int print_level );
+HYPRE_Int
+hypre_SLUDistSetPrintLevel_long_dbl( void *solver, HYPRE_Int print_level );
+
+HYPRE_Int
+hypre_SLUDistSetup_flt( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x );
+HYPRE_Int
+hypre_SLUDistSetup_dbl( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x );
+HYPRE_Int
+hypre_SLUDistSetup_long_dbl( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x );
+
+HYPRE_Int
+hypre_SLUDistSolve_flt( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x );
+HYPRE_Int
+hypre_SLUDistSolve_dbl( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x );
+HYPRE_Int
+hypre_SLUDistSolve_long_dbl( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x );
 
 HYPRE_Int
 hypre_SchwarzCFSolve_flt( void *schwarz_vdata, hypre_ParCSRMatrix *A, hypre_ParVector *f, hypre_ParVector *u, HYPRE_Int *CF_marker, HYPRE_Int rlx_pt );

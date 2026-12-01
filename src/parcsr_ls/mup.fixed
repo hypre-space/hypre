@@ -482,6 +482,7 @@ hypre_BoomerAMGSetCumNnzAP
 hypre_BoomerAMGSetCycleNumSweeps
 hypre_BoomerAMGSetCycleRelaxType
 hypre_BoomerAMGSetCycleType
+hypre_BoomerAMGSetDSLUThreshold
 hypre_BoomerAMGSetDebugFlag
 hypre_BoomerAMGSetDofFunc
 hypre_BoomerAMGSetDofPoint
@@ -1021,6 +1022,11 @@ hypre_ParVectorInDomainOf
 hypre_ParVectorInRangeOf
 hypre_ParVectorSize
 hypre_PartialSelectSortCI
+hypre_SLUDistCreate
+hypre_SLUDistDestroy
+hypre_SLUDistSetPrintLevel
+hypre_SLUDistSetup
+hypre_SLUDistSolve
 hypre_SchwarzCFSolve
 hypre_SchwarzCreate
 hypre_SchwarzDestroy
@@ -1144,6 +1150,7 @@ hypre_boomeramgsetdebugflag
 hypre_boomeramgsetdoffunc
 hypre_boomeramgsetdomaintype
 hypre_boomeramgsetdroptol
+hypre_boomeramgsetdsluthrshold
 hypre_boomeramgseteubj
 hypre_boomeramgseteuclidfile
 hypre_boomeramgseteulevel
@@ -1264,6 +1271,10 @@ hypre_merge_lists
 hypre_mgrbuildaff
 hypre_mgrcreate
 hypre_mgrdestroy
+hypre_mgrdirectsolvercreate
+hypre_mgrdirectsolverdestroy
+hypre_mgrdirectsolversetup
+hypre_mgrdirectsolversolve
 hypre_mgrgetcoarsegridconvfac
 hypre_mgrgetfinalrelresnorm
 hypre_mgrgetnumiterations

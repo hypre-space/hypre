@@ -4591,12 +4591,7 @@ hypre_MGRDataPrint(void *mgr_vdata)
 void*
 hypre_MGRDirectSolverCreate(void)
 {
-#if defined(HYPRE_USING_DSUPERLU)
    return hypre_SLUDistCreate();
-#else
-   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_Dist support not enabled!");
-   return NULL;
-#endif
 }
 
 /*--------------------------------------------------------------------------
@@ -4609,16 +4604,7 @@ hypre_MGRDirectSolverSetup( void                *solver,
                             hypre_ParVector     *f,
                             hypre_ParVector     *u )
 {
-#if defined(HYPRE_USING_DSUPERLU)
    return hypre_SLUDistSetup(solver, A, f, u);
-#else
-   HYPRE_UNUSED_VAR(solver);
-   HYPRE_UNUSED_VAR(A);
-   HYPRE_UNUSED_VAR(f);
-   HYPRE_UNUSED_VAR(u);
-   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_Dist support not enabled!");
-   return hypre_error_flag;
-#endif
 }
 
 /*--------------------------------------------------------------------------
@@ -4631,16 +4617,7 @@ hypre_MGRDirectSolverSolve( void                *solver,
                             hypre_ParVector     *f,
                             hypre_ParVector     *u )
 {
-#if defined(HYPRE_USING_DSUPERLU)
    return hypre_SLUDistSolve(solver, A, f, u);
-#else
-   HYPRE_UNUSED_VAR(solver);
-   HYPRE_UNUSED_VAR(A);
-   HYPRE_UNUSED_VAR(f);
-   HYPRE_UNUSED_VAR(u);
-   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_Dist support not enabled!");
-   return hypre_error_flag;
-#endif
 }
 
 /*--------------------------------------------------------------------------
@@ -4650,11 +4627,5 @@ hypre_MGRDirectSolverSolve( void                *solver,
 HYPRE_Int
 hypre_MGRDirectSolverDestroy(void *solver)
 {
-#if defined(HYPRE_USING_DSUPERLU)
    return hypre_SLUDistDestroy(solver);
-#else
-   HYPRE_UNUSED_VAR(solver);
-   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_Dist support not enabled!");
-   return hypre_error_flag;
-#endif
 }
