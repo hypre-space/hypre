@@ -188,7 +188,7 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
           * and the level-set row arrays are stored in ilu_data for the solve phase.
           */
 
-         HYPRE_ANNOTATE_REGION_BEGIN("ILU60PrepareStructure");
+         HYPRE_ANNOTATE_REGION_BEGIN("ILUBJLSPrepareStructure");
          /* Permute A_diag: A_diag = A_diag(perm, qperm) */
          hypre_CSRMatrixPermute(hypre_ParCSRMatrixDiag(A), perm_data, rqperm_data, &A_diag);
 
@@ -197,8 +197,8 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
          /* Move diagonal to first position in each row (required by level-set kernels) */
          hypre_CSRMatrixMoveDiagFirstOrderedDevice(A_diag);
 
-         HYPRE_ANNOTATE_REGION_END("ILU60PrepareStructure");
-         HYPRE_ANNOTATE_REGION_BEGIN("ILU60HostStructure");
+         HYPRE_ANNOTATE_REGION_END("ILUBJLSPrepareStructure");
+         HYPRE_ANNOTATE_REGION_BEGIN("ILUBJLSHostStructure");
          /* Only the CSR structure is needed on the host. Clone_v2 would also
           * allocate and zero an unused nnz-sized values array. */
          HYPRE_Int num_rows = hypre_CSRMatrixNumRows(A_diag);
@@ -212,7 +212,7 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
                        num_rows + 1, HYPRE_MEMORY_HOST, HYPRE_MEMORY_DEVICE);
          hypre_TMemcpy(hypre_CSRMatrixJ(A_diag_h), hypre_CSRMatrixJ(A_diag), HYPRE_Int,
                        nnz, HYPRE_MEMORY_HOST, HYPRE_MEMORY_DEVICE);
-         HYPRE_ANNOTATE_REGION_END("ILU60HostStructure");
+         HYPRE_ANNOTATE_REGION_END("ILUBJLSHostStructure");
 
          /* Compute lower and upper level sets on the permuted sparsity structure */
          HYPRE_Int *h_low_set_offsets = NULL;
@@ -221,14 +221,14 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
          HYPRE_Int *h_upp_level_sets  = NULL;
          HYPRE_Int  low_num_levels, upp_num_levels, max_level_set_size;
 
-         HYPRE_ANNOTATE_REGION_BEGIN("ILU60HostLevels");
+         HYPRE_ANNOTATE_REGION_BEGIN("ILUBJLSHostLevels");
          hypre_CSRMatrixComputeLevelSetsHost(A_diag_h,
                                              &h_low_set_offsets, &h_low_level_sets,
                                              &h_upp_set_offsets, &h_upp_level_sets,
                                              &low_num_levels,    &upp_num_levels,
                                              &max_level_set_size);
 
-         HYPRE_ANNOTATE_REGION_END("ILU60HostLevels");
+         HYPRE_ANNOTATE_REGION_END("ILUBJLSHostLevels");
          hypre_CSRMatrixDestroy(A_diag_h);
 
          /* Copy level-set row arrays to device */
@@ -244,11 +244,11 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
          hypre_TFree(h_upp_level_sets, HYPRE_MEMORY_HOST);
 
          /* Run level-set ILU0 factorization on the permuted device matrix */
-         HYPRE_ANNOTATE_REGION_BEGIN("ILU60Factorization");
+         HYPRE_ANNOTATE_REGION_BEGIN("ILUBJLSFactorization");
          hypre_CSRMatrixILU0LevelSetFactorization(A_diag, low_num_levels,
                                                   h_low_set_offsets,
                                                   d_low_level_set_rows);
-         HYPRE_ANNOTATE_REGION_END("ILU60Factorization");
+         HYPRE_ANNOTATE_REGION_END("ILUBJLSFactorization");
 
          if (hypre_error_flag)
          {
@@ -283,7 +283,7 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
 
          /* Type 60 has no Schur complement. Transfer factor ownership instead
           * of allocating/copying the entire CSR again just to destroy it below. */
-         HYPRE_ANNOTATE_REGION_BEGIN("ILU60StoreFactor");
+         HYPRE_ANNOTATE_REGION_BEGIN("ILUBJLSStoreFactor");
          if (nLU == num_rows)
          {
             *BLUptr = A_diag;
@@ -299,7 +299,7 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
          /* Finish setup work before temporary storage can be retired. */
          hypre_ForceSyncComputeStream();
          if (A_diag != *BLUptr) { hypre_CSRMatrixDestroy(A_diag); }
-         HYPRE_ANNOTATE_REGION_END("ILU60StoreFactor");
+         HYPRE_ANNOTATE_REGION_END("ILUBJLSStoreFactor");
 #else
          hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILU type 60 requires CUDA/HIP device execution");
          hypre_ILUSetupDeviceDestroyPermutations(perm, qperm, rperm, rqperm, h_perm, h_rperm);

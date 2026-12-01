@@ -4498,9 +4498,9 @@ hypre_CSRMatrixMoveDiagFirstOrderedDevice( hypre_CSRMatrix  *A )
 
 /* One scalar row, preserving lower-pivot order and the zero-fill pattern. */
 static __device__ __forceinline__ void
-hypre_ILU60FactorRow(HYPRE_Int row, HYPRE_Int *A_i, HYPRE_Int *A_j,
-                     HYPRE_Complex *A_data,
-                     HYPRE_Int *error_row)
+hypre_ILUBJLSFactorRow(HYPRE_Int row, HYPRE_Int *A_i, HYPRE_Int *A_j,
+                       HYPRE_Complex *A_data,
+                       HYPRE_Int *error_row)
 {
    const HYPRE_Int row_start = A_i[row];
    const HYPRE_Int row_end   = A_i[row + 1];
@@ -4577,8 +4577,8 @@ hypreGPUKernel_CSRMatrixILU0LevelSetFactorize(hypre_DeviceItem &item,
    const HYPRE_Int tid = (HYPRE_Int) hypre_gpu_get_grid_thread_id<1, 1>(item);
    if (tid < level_set_size)
    {
-      hypre_ILU60FactorRow(level_set_rows[tid], A_i, A_j, A_data,
-                           error_row);
+      hypre_ILUBJLSFactorRow(level_set_rows[tid], A_i, A_j, A_data,
+                             error_row);
    }
 }
 
@@ -4642,9 +4642,9 @@ hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
 /* One thread solves each row, preserving the serial arithmetic order. */
 template <HYPRE_Int upper>
 __device__ __forceinline__ void
-hypre_ILU60SolveRow(HYPRE_Int row,
-                    HYPRE_Int *A_i, HYPRE_Int *A_j,
-                    HYPRE_Complex *A_data, HYPRE_Complex *f)
+hypre_ILUBJLSSolveRow(HYPRE_Int row,
+                      HYPRE_Int *A_i, HYPRE_Int *A_j,
+                      HYPRE_Complex *A_data, HYPRE_Complex *f)
 {
    const HYPRE_Int first = A_i[row];
    const HYPRE_Int end = A_i[row + 1];
@@ -4693,8 +4693,8 @@ hypreGPUKernel_CSRMatrixILU0LevelSetSolve(hypre_DeviceItem  &item,
                                hypre_gpu_get_thread_id<1>(item);
    if (row_index < level_set_size)
    {
-      hypre_ILU60SolveRow<upper>(level_set_rows[row_index],
-                                 A_i, A_j, A_data, f);
+      hypre_ILUBJLSSolveRow<upper>(level_set_rows[row_index],
+                                   A_i, A_j, A_data, f);
    }
 }
 

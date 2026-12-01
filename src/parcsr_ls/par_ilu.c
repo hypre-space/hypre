@@ -456,7 +456,10 @@ hypre_ILUSetType( void      *ilu_vdata,
    }
 
 #if defined(HYPRE_USING_GPU)
-   if (ilu_type == 60 || hypre_ParILUDataIluType(ilu_data) == 60) { ilu_data->ls_ready = 0; }
+   if (ilu_type == 60)
+   {
+      ilu_data->ls_ready = 0;
+   }
 #endif
    hypre_ParILUDataIluType(ilu_data) = ilu_type;
 

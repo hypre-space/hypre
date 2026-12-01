@@ -16,14 +16,14 @@
 /* Bounds and uniqueness must be checked before any device permutation uses
  * column indices as addresses. A host copy is already required by scheduling. */
 static HYPRE_Int
-hypre_ILU60ValidateInput(hypre_CSRMatrix *A)
+hypre_ILUBJLSValidateInput(hypre_CSRMatrix *A)
 {
    HYPRE_Int n = hypre_CSRMatrixNumRows(A), nnz = hypre_CSRMatrixNumNonzeros(A);
    HYPRE_MemoryLocation memory_location = hypre_CSRMatrixMemoryLocation(A);
    if (n < 0 || nnz < 0 || n != hypre_CSRMatrixNumCols(A) ||
        !hypre_CSRMatrixI(A) || (nnz && (!hypre_CSRMatrixJ(A) || !hypre_CSRMatrixData(A))))
    {
-      hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILU60 requires square valid local CSR");
+      hypre_error_w_msg(HYPRE_ERROR_GENERIC, "BJ-LS ILU0 requires square valid local CSR");
       return 1;
    }
    /* Validation reads only row offsets and columns. Clone_v2(copy_data=0)
@@ -35,7 +35,7 @@ hypre_ILU60ValidateInput(hypre_CSRMatrix *A)
    {
       hypre_TFree(ia, HYPRE_MEMORY_HOST);
       hypre_TFree(ja, HYPRE_MEMORY_HOST);
-      hypre_error_w_msg(HYPRE_ERROR_MEMORY, "ILU60 input validation structure allocation failed");
+      hypre_error_w_msg(HYPRE_ERROR_MEMORY, "BJ-LS ILU0 input validation structure allocation failed");
       return 1;
    }
    hypre_TMemcpy(ia, hypre_CSRMatrixI(A), HYPRE_Int, (size_t) n + 1,
@@ -71,7 +71,7 @@ hypre_ILU60ValidateInput(hypre_CSRMatrix *A)
             columns = hypre_TAlloc(HYPRE_Int, size, HYPRE_MEMORY_HOST);
             if (!columns)
             {
-               hypre_error_w_msg(HYPRE_ERROR_MEMORY, "ILU60 input validation column allocation failed");
+               hypre_error_w_msg(HYPRE_ERROR_MEMORY, "BJ-LS ILU0 input validation column allocation failed");
                bad = 1;
                break;
             }
@@ -85,7 +85,7 @@ hypre_ILU60ValidateInput(hypre_CSRMatrix *A)
       {
          char msg[160];
          hypre_sprintf(msg,
-                       "ILU60 invalid CSR, duplicate/out-of-range column or missing diagonal at local row %d", row);
+                       "BJ-LS ILU0 invalid CSR, duplicate/out-of-range column or missing diagonal at local row %d", row);
          hypre_error_w_msg(HYPRE_ERROR_GENERIC, msg);
       }
    }
@@ -233,13 +233,13 @@ hypre_ILUSetup( void               *ilu_vdata,
       }
 #if defined(HYPRE_DEBUG)
       /* TODO: can we assume in release that we get a well-formed CSRMatrix here? */
-      HYPRE_ANNOTATE_REGION_BEGIN("ILU60ValidateInput");
-      HYPRE_Int invalid = hypre_ILU60ValidateInput(hypre_ParCSRMatrixDiag(A)), any_invalid;
-      HYPRE_ANNOTATE_REGION_END("ILU60ValidateInput");
+      HYPRE_ANNOTATE_REGION_BEGIN("ILUBJLSValidateInput");
+      HYPRE_Int invalid = hypre_ILUBJLSValidateInput(hypre_ParCSRMatrixDiag(A)), any_invalid;
+      HYPRE_ANNOTATE_REGION_END("ILUBJLSValidateInput");
       hypre_MPI_Allreduce(&invalid, &any_invalid, 1, HYPRE_MPI_INT, hypre_MPI_MAX, comm);
       if (any_invalid)
       {
-         hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILU60 invalid local factor structure on a rank");
+         hypre_error_w_msg(HYPRE_ERROR_GENERIC, "BJ-LS ILU0 invalid local factor structure on a rank");
          return hypre_error_flag;
       }
 #endif
