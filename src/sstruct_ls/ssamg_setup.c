@@ -108,11 +108,26 @@ hypre_SSAMGSetup( void                 *ssamg_vdata,
    hypre_GpuProfilingPushRange("SSAMG-Init");
 
    nparts    = hypre_SStructMatrixNParts(A);
-   dxyz_flag = hypre_TAlloc(HYPRE_Int, nparts, HYPRE_MEMORY_HOST);
+   if (hypre_SSAMGDataUsrSetDxyz(ssamg_data) &&
+       (hypre_SSAMGDataNParts(ssamg_data) > 0) &&
+       (hypre_SSAMGDataNParts(ssamg_data) != nparts))
+   {
+      hypre_error_w_msg(HYPRE_ERROR_GENERIC,
+                        "SetDxyz nparts does not match the matrix");
+      return hypre_error_flag;
+   }
+   dxyz_flag = hypre_CTAlloc(HYPRE_Int, nparts, HYPRE_MEMORY_HOST);
    for (d = 0; d < ndim; d++)
    {
-      dxyz[d] = hypre_CTAlloc(HYPRE_Real, nparts, HYPRE_MEMORY_HOST);
-      hypre_SSAMGDataDxyzD(ssamg_data, d) = dxyz[d];
+      if (hypre_SSAMGDataDxyzD(ssamg_data, d) == NULL)
+      {
+         dxyz[d] = hypre_CTAlloc(HYPRE_Real, nparts, HYPRE_MEMORY_HOST);
+         hypre_SSAMGDataDxyzD(ssamg_data, d) = dxyz[d];
+      }
+      else
+      {
+         dxyz[d] = hypre_SSAMGDataDxyzD(ssamg_data, d);
+      }
    }
    hypre_SSAMGDataNParts(ssamg_data) = nparts;
 
@@ -120,8 +135,11 @@ hypre_SSAMGSetup( void                 *ssamg_vdata,
    hypre_SSAMGComputeMaxLevels(grid, &max_levels);
    hypre_SSAMGDataMaxLevels(ssamg_data) = max_levels;
 
-   /* Compute dxyz for each part */
-   hypre_SSAMGComputeDxyz(A, dxyz, dxyz_flag);
+   /* Compute dxyz for each part unless the user provided it */
+   if (!hypre_SSAMGDataUsrSetDxyz(ssamg_data))
+   {
+      hypre_SSAMGComputeDxyz(A, dxyz, dxyz_flag);
+   }
 
    /* Compute coarsening direction and active levels for relaxation */
    hypre_SSAMGCoarsen(ssamg_vdata, grid, dxyz_flag, dxyz);
