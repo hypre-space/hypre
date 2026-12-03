@@ -1,0 +1,30 @@
+name: CI approval
+
+on:
+  pull_request_target:
+    branches: ["master"]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  pull-requests: read
+  statuses: write
+
+concurrency: ci-approval-${{ github.event.pull_request.number }}
+
+jobs:
+  approval:
+    runs-on: ubuntu-latest
+    steps:
+      # Metadata only: never check out or execute PR code here.
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: context.issue.number });
+            const approved = pr.labels.some(label => label.name.toLowerCase() === 'run ci');
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha: pr.head.sha,
+              context: 'CI approval',
+              state: approved ? 'success' : 'pending',
+              description: approved ? 'Approved to run CI' : 'Awaiting a maintainer to add Run CI',
+            });
