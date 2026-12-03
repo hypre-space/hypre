@@ -25,8 +25,15 @@ void *
 hypre_MGRCreate(void)
 {
    hypre_ParMGRData  *mgr_data;
+   hypre_Solver      *base;
 
    mgr_data = hypre_CTAlloc(hypre_ParMGRData,  1, HYPRE_MEMORY_HOST);
+   base     = (hypre_Solver*) mgr_data;
+
+   /* Set base solver function pointers */
+   hypre_SolverSetup(base)   = (HYPRE_PtrToSolverFcn)  HYPRE_MGRSetup;
+   hypre_SolverSolve(base)   = (HYPRE_PtrToSolverFcn)  HYPRE_MGRSolve;
+   hypre_SolverDestroy(base) = (HYPRE_PtrToDestroyFcn) HYPRE_MGRDestroy;
 
    /* block data */
    (mgr_data -> block_size) = 1;
@@ -82,8 +89,6 @@ hypre_MGRCreate(void)
 
    (mgr_data -> coarse_grid_solver) = NULL;
    (mgr_data -> coarse_grid_solver_owner) = HYPRE_MGR_SOLVER_OWNER_NONE;
-   (mgr_data -> coarse_grid_solver_setup) = NULL;
-   (mgr_data -> coarse_grid_solver_solve) = NULL;
 
    //(mgr_data -> global_smoother) = NULL;
 
@@ -173,8 +178,6 @@ hypre_MGRReleaseCoarseGridSolver( void *mgr_vdata )
    }
 
    (mgr_data -> coarse_grid_solver_owner) = HYPRE_MGR_SOLVER_OWNER_NONE;
-   (mgr_data -> coarse_grid_solver_setup) = NULL;
-   (mgr_data -> coarse_grid_solver_solve) = NULL;
 
    return hypre_error_flag;
 }
@@ -2779,9 +2782,23 @@ hypre_MGRSetCoarseSolver( void        *mgr_vdata,
 {
    hypre_ParMGRData *mgr_data = (hypre_ParMGRData*) mgr_vdata;
 
+   /* The solver object is a hypre_Solver, which holds its own setup and solve
+    * functions. The callbacks are kept for backward compatibility of the API only. */
+   HYPRE_UNUSED_VAR(coarse_grid_solver_solve);
+   HYPRE_UNUSED_VAR(coarse_grid_solver_setup);
+
+   /* MGR can only drive an object that provides its own setup and solve */
+   if (!coarse_grid_solver ||
+       !hypre_SolverSetup((hypre_Solver *) coarse_grid_solver) ||
+       !hypre_SolverSolve((hypre_Solver *) coarse_grid_solver))
+   {
+      hypre_error_w_msg(HYPRE_ERROR_ARG,
+                        "MGR coarse solver must be a hypre solver object; "
+                        "solvers without an object are not supported");
+      return hypre_error_flag;
+   }
+
    hypre_MGRReleaseCoarseGridSolver(mgr_data);
-   (mgr_data -> coarse_grid_solver_solve) = coarse_grid_solver_solve;
-   (mgr_data -> coarse_grid_solver_setup) = coarse_grid_solver_setup;
    (mgr_data -> coarse_grid_solver)       = (HYPRE_Solver) coarse_grid_solver;
    (mgr_data -> coarse_grid_solver_owner) = HYPRE_MGR_SOLVER_OWNER_USER;
    (mgr_data -> use_default_cgrid_solver) = 0;
@@ -4574,12 +4591,7 @@ hypre_MGRDataPrint(void *mgr_vdata)
 void*
 hypre_MGRDirectSolverCreate(void)
 {
-#if defined(HYPRE_USING_DSUPERLU)
    return hypre_SLUDistCreate();
-#else
-   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_Dist support not enabled!");
-   return NULL;
-#endif
 }
 
 /*--------------------------------------------------------------------------
@@ -4592,16 +4604,7 @@ hypre_MGRDirectSolverSetup( void                *solver,
                             hypre_ParVector     *f,
                             hypre_ParVector     *u )
 {
-#if defined(HYPRE_USING_DSUPERLU)
    return hypre_SLUDistSetup(solver, A, f, u);
-#else
-   HYPRE_UNUSED_VAR(solver);
-   HYPRE_UNUSED_VAR(A);
-   HYPRE_UNUSED_VAR(f);
-   HYPRE_UNUSED_VAR(u);
-   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_Dist support not enabled!");
-   return hypre_error_flag;
-#endif
 }
 
 /*--------------------------------------------------------------------------
@@ -4614,16 +4617,7 @@ hypre_MGRDirectSolverSolve( void                *solver,
                             hypre_ParVector     *f,
                             hypre_ParVector     *u )
 {
-#if defined(HYPRE_USING_DSUPERLU)
    return hypre_SLUDistSolve(solver, A, f, u);
-#else
-   HYPRE_UNUSED_VAR(solver);
-   HYPRE_UNUSED_VAR(A);
-   HYPRE_UNUSED_VAR(f);
-   HYPRE_UNUSED_VAR(u);
-   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_Dist support not enabled!");
-   return hypre_error_flag;
-#endif
 }
 
 /*--------------------------------------------------------------------------
@@ -4633,11 +4627,5 @@ hypre_MGRDirectSolverSolve( void                *solver,
 HYPRE_Int
 hypre_MGRDirectSolverDestroy(void *solver)
 {
-#if defined(HYPRE_USING_DSUPERLU)
    return hypre_SLUDistDestroy(solver);
-#else
-   HYPRE_UNUSED_VAR(solver);
-   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_Dist support not enabled!");
-   return hypre_error_flag;
-#endif
 }

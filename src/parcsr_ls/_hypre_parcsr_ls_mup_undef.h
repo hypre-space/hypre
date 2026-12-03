@@ -187,6 +187,7 @@
 #undef HYPRE_BoomerAMGSetCycleNumSweeps
 #undef HYPRE_BoomerAMGSetCycleRelaxType
 #undef HYPRE_BoomerAMGSetCycleType
+#undef HYPRE_BoomerAMGSetDSLUThreshold
 #undef HYPRE_BoomerAMGSetDebugFlag
 #undef HYPRE_BoomerAMGSetDofFunc
 #undef HYPRE_BoomerAMGSetDomainType
@@ -386,6 +387,10 @@
 #undef HYPRE_MGRBuildAff
 #undef HYPRE_MGRCreate
 #undef HYPRE_MGRDestroy
+#undef HYPRE_MGRDirectSolverCreate
+#undef HYPRE_MGRDirectSolverDestroy
+#undef HYPRE_MGRDirectSolverSetup
+#undef HYPRE_MGRDirectSolverSolve
 #undef HYPRE_MGRGetCoarseGridConvergenceFactor
 #undef HYPRE_MGRGetFinalRelativeResidualNorm
 #undef HYPRE_MGRGetNumIterations
@@ -1203,6 +1208,7 @@
 #undef hypre_BoomerAMGSetCycleNumSweeps
 #undef hypre_BoomerAMGSetCycleRelaxType
 #undef hypre_BoomerAMGSetCycleType
+#undef hypre_BoomerAMGSetDSLUThreshold
 #undef hypre_BoomerAMGSetDebugFlag
 #undef hypre_BoomerAMGSetDofFunc
 #undef hypre_BoomerAMGSetDofPoint
@@ -1742,6 +1748,11 @@
 #undef hypre_ParVectorInRangeOf
 #undef hypre_ParVectorSize
 #undef hypre_PartialSelectSortCI
+#undef hypre_SLUDistCreate
+#undef hypre_SLUDistDestroy
+#undef hypre_SLUDistSetPrintLevel
+#undef hypre_SLUDistSetup
+#undef hypre_SLUDistSolve
 #undef hypre_SchwarzCFSolve
 #undef hypre_SchwarzCreate
 #undef hypre_SchwarzDestroy
@@ -1865,6 +1876,7 @@
 #undef hypre_boomeramgsetdoffunc
 #undef hypre_boomeramgsetdomaintype
 #undef hypre_boomeramgsetdroptol
+#undef hypre_boomeramgsetdsluthrshold
 #undef hypre_boomeramgseteubj
 #undef hypre_boomeramgseteuclidfile
 #undef hypre_boomeramgseteulevel
@@ -1985,6 +1997,10 @@
 #undef hypre_mgrbuildaff
 #undef hypre_mgrcreate
 #undef hypre_mgrdestroy
+#undef hypre_mgrdirectsolvercreate
+#undef hypre_mgrdirectsolverdestroy
+#undef hypre_mgrdirectsolversetup
+#undef hypre_mgrdirectsolversolve
 #undef hypre_mgrgetcoarsegridconvfac
 #undef hypre_mgrgetfinalrelresnorm
 #undef hypre_mgrgetnumiterations

@@ -3205,6 +3205,13 @@ HYPRE_Int
 hypre_BoomerAMGSetCycleType_long_dbl( void *data, HYPRE_Int cycle_type );
 
 HYPRE_Int
+hypre_BoomerAMGSetDSLUThreshold_flt( void *data, HYPRE_Int slu_threshold );
+HYPRE_Int
+hypre_BoomerAMGSetDSLUThreshold_dbl( void *data, HYPRE_Int slu_threshold );
+HYPRE_Int
+hypre_BoomerAMGSetDSLUThreshold_long_dbl( void *data, HYPRE_Int slu_threshold );
+
+HYPRE_Int
 hypre_BoomerAMGSetDebugFlag_flt( void *data, HYPRE_Int debug_flag );
 HYPRE_Int
 hypre_BoomerAMGSetDebugFlag_dbl( void *data, HYPRE_Int debug_flag );
@@ -5396,11 +5403,11 @@ HYPRE_Int
 hypre_MGRBuildRFromWr_long_dbl( hypre_IntArray *C_map, hypre_IntArray *F_map, HYPRE_BigInt global_num_rows_R, HYPRE_BigInt global_num_cols_R, HYPRE_BigInt *row_starts_R, HYPRE_BigInt *col_starts_R, hypre_ParCSRMatrix *Wr, hypre_ParCSRMatrix **R_ptr );
 
 HYPRE_Int
-hypre_MGRBuildRestrict_flt( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF, hypre_ParCSRMatrix *A_FC, hypre_ParCSRMatrix *A_CF, hypre_IntArray *CF_marker, HYPRE_BigInt *num_cpts_global, hypre_float trunc_factor, HYPRE_Int max_elmts, hypre_float strong_threshold, hypre_float max_row_sum, HYPRE_Int blk_size, HYPRE_Int method, hypre_ParCSRMatrix **W_ptr, hypre_ParCSRMatrix **R_ptr, hypre_ParCSRMatrix **RT_ptr );
+hypre_MGRBuildRestrict_flt( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF, hypre_ParCSRMatrix *A_CF, hypre_IntArray *CF_marker, HYPRE_BigInt *num_cpts_global, hypre_float trunc_factor, HYPRE_Int max_elmts, hypre_float strong_threshold, hypre_float max_row_sum, HYPRE_Int blk_size, HYPRE_Int method, hypre_ParCSRMatrix **W_ptr, hypre_ParCSRMatrix **R_ptr, hypre_ParCSRMatrix **RT_ptr );
 HYPRE_Int
-hypre_MGRBuildRestrict_dbl( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF, hypre_ParCSRMatrix *A_FC, hypre_ParCSRMatrix *A_CF, hypre_IntArray *CF_marker, HYPRE_BigInt *num_cpts_global, hypre_double trunc_factor, HYPRE_Int max_elmts, hypre_double strong_threshold, hypre_double max_row_sum, HYPRE_Int blk_size, HYPRE_Int method, hypre_ParCSRMatrix **W_ptr, hypre_ParCSRMatrix **R_ptr, hypre_ParCSRMatrix **RT_ptr );
+hypre_MGRBuildRestrict_dbl( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF, hypre_ParCSRMatrix *A_CF, hypre_IntArray *CF_marker, HYPRE_BigInt *num_cpts_global, hypre_double trunc_factor, HYPRE_Int max_elmts, hypre_double strong_threshold, hypre_double max_row_sum, HYPRE_Int blk_size, HYPRE_Int method, hypre_ParCSRMatrix **W_ptr, hypre_ParCSRMatrix **R_ptr, hypre_ParCSRMatrix **RT_ptr );
 HYPRE_Int
-hypre_MGRBuildRestrict_long_dbl( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF, hypre_ParCSRMatrix *A_FC, hypre_ParCSRMatrix *A_CF, hypre_IntArray *CF_marker, HYPRE_BigInt *num_cpts_global, hypre_long_double trunc_factor, HYPRE_Int max_elmts, hypre_long_double strong_threshold, hypre_long_double max_row_sum, HYPRE_Int blk_size, HYPRE_Int method, hypre_ParCSRMatrix **W_ptr, hypre_ParCSRMatrix **R_ptr, hypre_ParCSRMatrix **RT_ptr );
+hypre_MGRBuildRestrict_long_dbl( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF, hypre_ParCSRMatrix *A_CF, hypre_IntArray *CF_marker, HYPRE_BigInt *num_cpts_global, hypre_long_double trunc_factor, HYPRE_Int max_elmts, hypre_long_double strong_threshold, hypre_long_double max_row_sum, HYPRE_Int blk_size, HYPRE_Int method, hypre_ParCSRMatrix **W_ptr, hypre_ParCSRMatrix **R_ptr, hypre_ParCSRMatrix **RT_ptr );
 
 HYPRE_Int
 hypre_MGRBuildRowLumpedInterp_flt( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF, hypre_ParCSRMatrix *A_FC, hypre_IntArray *CF_marker, HYPRE_Int use_abs, hypre_ParCSRMatrix **Wp_ptr, hypre_ParCSRMatrix **P_ptr );
@@ -6808,6 +6815,41 @@ HYPRE_Int
 hypre_ParVectorSize_dbl( void *x );
 HYPRE_Int
 hypre_ParVectorSize_long_dbl( void *x );
+
+void *
+hypre_SLUDistCreate_flt( void );
+void *
+hypre_SLUDistCreate_dbl( void );
+void *
+hypre_SLUDistCreate_long_dbl( void );
+
+HYPRE_Int
+hypre_SLUDistDestroy_flt( void *solver );
+HYPRE_Int
+hypre_SLUDistDestroy_dbl( void *solver );
+HYPRE_Int
+hypre_SLUDistDestroy_long_dbl( void *solver );
+
+HYPRE_Int
+hypre_SLUDistSetPrintLevel_flt( void *solver, HYPRE_Int print_level );
+HYPRE_Int
+hypre_SLUDistSetPrintLevel_dbl( void *solver, HYPRE_Int print_level );
+HYPRE_Int
+hypre_SLUDistSetPrintLevel_long_dbl( void *solver, HYPRE_Int print_level );
+
+HYPRE_Int
+hypre_SLUDistSetup_flt( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x );
+HYPRE_Int
+hypre_SLUDistSetup_dbl( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x );
+HYPRE_Int
+hypre_SLUDistSetup_long_dbl( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x );
+
+HYPRE_Int
+hypre_SLUDistSolve_flt( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x );
+HYPRE_Int
+hypre_SLUDistSolve_dbl( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x );
+HYPRE_Int
+hypre_SLUDistSolve_long_dbl( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b, hypre_ParVector *x );
 
 HYPRE_Int
 hypre_SchwarzCFSolve_flt( void *schwarz_vdata, hypre_ParCSRMatrix *A, hypre_ParVector *f, hypre_ParVector *u, HYPRE_Int *CF_marker, HYPRE_Int rlx_pt );

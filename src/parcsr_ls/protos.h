@@ -527,9 +527,7 @@ HYPRE_Int hypre_BoomerAMGSetNonGalerkTol ( void *data, HYPRE_Int nongalerk_num_t
 HYPRE_Int hypre_BoomerAMGSetRAP2 ( void *data, HYPRE_Int rap2 );
 HYPRE_Int hypre_BoomerAMGSetModuleRAP2 ( void *data, HYPRE_Int mod_rap2 );
 HYPRE_Int hypre_BoomerAMGSetKeepTranspose ( void *data, HYPRE_Int keepTranspose );
-#ifdef HYPRE_USING_DSUPERLU
 HYPRE_Int hypre_BoomerAMGSetDSLUThreshold ( void *data, HYPRE_Int slu_threshold );
-#endif
 HYPRE_Int hypre_BoomerAMGSetCPoints( void *data, HYPRE_Int cpt_coarse_level,
                                      HYPRE_Int  num_cpt_coarse, HYPRE_BigInt *cpt_coarse_index );
 HYPRE_Int hypre_BoomerAMGSetFPoints( void *data, HYPRE_Int isolated, HYPRE_Int num_points,
@@ -1423,7 +1421,6 @@ HYPRE_Int hypre_BoomerAMGBuildRestrNeumannAIRDevice( hypre_ParCSRMatrix *A, HYPR
                                                      hypre_ParCSRMatrix **R_ptr);
 HYPRE_Int hypre_BoomerAMGCFMarkerTo1minus1Device( HYPRE_Int *CF_marker, HYPRE_Int size );
 
-#ifdef HYPRE_USING_DSUPERLU
 /* dsuperlu.c */
 void *hypre_SLUDistCreate( void );
 HYPRE_Int hypre_SLUDistSetPrintLevel( void *solver, HYPRE_Int print_level );
@@ -1432,7 +1429,6 @@ HYPRE_Int hypre_SLUDistSetup( void *solver, hypre_ParCSRMatrix *A, hypre_ParVect
 HYPRE_Int hypre_SLUDistSolve( void *solver, hypre_ParCSRMatrix *A, hypre_ParVector *b,
                               hypre_ParVector *x );
 HYPRE_Int hypre_SLUDistDestroy( void *solver );
-#endif
 
 /* par_mgr.c */
 void *hypre_MGRCreate ( void );
@@ -1596,8 +1592,8 @@ HYPRE_Int hypre_MGRBuildInterp( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF,
                                 HYPRE_Int num_sweeps_post, hypre_ParCSRMatrix **Wp_ptr,
                                 hypre_ParCSRMatrix **P_ptr );
 HYPRE_Int hypre_MGRBuildRestrict( hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *A_FF,
-                                  hypre_ParCSRMatrix *A_FC, hypre_ParCSRMatrix *A_CF,
-                                  hypre_IntArray *CF_marker, HYPRE_BigInt *num_cpts_global,
+                                  hypre_ParCSRMatrix *A_CF, hypre_IntArray *CF_marker,
+                                  HYPRE_BigInt *num_cpts_global,
                                   HYPRE_Real trunc_factor, HYPRE_Int max_elmts,
                                   HYPRE_Real strong_threshold, HYPRE_Real max_row_sum,
                                   HYPRE_Int blk_size, HYPRE_Int method,
