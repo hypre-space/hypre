@@ -86,8 +86,6 @@ hypre_F90_IFACE(hypre_mgrsolve, HYPRE_MGRSOLVE)
                 hypre_F90_PassObj (HYPRE_ParVector, x) ) );
 }
 
-#ifdef HYPRE_USING_DSUPERLU
-
 /*--------------------------------------------------------------------------
  * HYPRE_MGRDirectSolverCreate
  *--------------------------------------------------------------------------*/
@@ -155,8 +153,6 @@ hypre_F90_IFACE(hypre_mgrdirectsolversolve, HYPRE_MGRDIRECTSOLVERSOLVE)
                 hypre_F90_PassObj (HYPRE_ParVector, b),
                 hypre_F90_PassObj (HYPRE_ParVector, x) ) );
 }
-
-#endif
 
 /*--------------------------------------------------------------------------
  * HYPRE_MGRSetCptsByCtgBlock

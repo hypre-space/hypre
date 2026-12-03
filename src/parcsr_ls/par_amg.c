@@ -5292,17 +5292,21 @@ hypre_BoomerAMGSetKeepTranspose( void       *data,
    return hypre_error_flag;
 }
 
-#ifdef HYPRE_USING_DSUPERLU
 HYPRE_Int
 hypre_BoomerAMGSetDSLUThreshold( void   *data,
                                  HYPRE_Int   dslu_threshold)
 {
+#ifdef HYPRE_USING_DSUPERLU
    hypre_ParAMGData *amg_data = (hypre_ParAMGData*) data;
 
    hypre_ParAMGDataDSLUThreshold(amg_data) = dslu_threshold;
+#else
+   HYPRE_UNUSED_VAR(data);
+   HYPRE_UNUSED_VAR(dslu_threshold);
+   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "SuperLU_DIST support is disabled");
+#endif
    return hypre_error_flag;
 }
-#endif
 
 HYPRE_Int
 hypre_BoomerAMGSetCPoints(void         *data,
