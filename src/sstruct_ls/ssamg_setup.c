@@ -108,11 +108,26 @@ hypre_SSAMGSetup( void                 *ssamg_vdata,
    hypre_GpuProfilingPushRange("SSAMG-Init");
 
    nparts    = hypre_SStructMatrixNParts(A);
-   dxyz_flag = hypre_TAlloc(HYPRE_Int, nparts, HYPRE_MEMORY_HOST);
+   if (hypre_SSAMGDataUsrSetDxyz(ssamg_data) &&
+       (hypre_SSAMGDataNParts(ssamg_data) > 0) &&
+       (hypre_SSAMGDataNParts(ssamg_data) != nparts))
+   {
+      hypre_error_w_msg(HYPRE_ERROR_GENERIC,
+                        "SetDxyz nparts does not match the matrix");
+      return hypre_error_flag;
+   }
+   dxyz_flag = hypre_CTAlloc(HYPRE_Int, nparts, HYPRE_MEMORY_HOST);
    for (d = 0; d < ndim; d++)
    {
-      dxyz[d] = hypre_CTAlloc(HYPRE_Real, nparts, HYPRE_MEMORY_HOST);
-      hypre_SSAMGDataDxyzD(ssamg_data, d) = dxyz[d];
+      if (hypre_SSAMGDataDxyzD(ssamg_data, d) == NULL)
+      {
+         dxyz[d] = hypre_CTAlloc(HYPRE_Real, nparts, HYPRE_MEMORY_HOST);
+         hypre_SSAMGDataDxyzD(ssamg_data, d) = dxyz[d];
+      }
+      else
+      {
+         dxyz[d] = hypre_SSAMGDataDxyzD(ssamg_data, d);
+      }
    }
    hypre_SSAMGDataNParts(ssamg_data) = nparts;
 
@@ -120,8 +135,11 @@ hypre_SSAMGSetup( void                 *ssamg_vdata,
    hypre_SSAMGComputeMaxLevels(grid, &max_levels);
    hypre_SSAMGDataMaxLevels(ssamg_data) = max_levels;
 
-   /* Compute dxyz for each part */
-   hypre_SSAMGComputeDxyz(A, dxyz, dxyz_flag);
+   /* Compute dxyz for each part unless the user provided it */
+   if (!hypre_SSAMGDataUsrSetDxyz(ssamg_data))
+   {
+      hypre_SSAMGComputeDxyz(A, dxyz, dxyz_flag);
+   }
 
    /* Compute coarsening direction and active levels for relaxation */
    hypre_SSAMGCoarsen(ssamg_vdata, grid, dxyz_flag, dxyz);
@@ -841,6 +859,7 @@ hypre_SSAMGCoarsen( void               *ssamg_vdata,
       coarse_flag = 0;
       for (part = 0; part < nparts; part++)
       {
+         hypre_SetIndex(strides[part], 1);
          pgrid = hypre_SStructGridPGrid(grid_l[l], part);
 
          /* Initialize min_dxyz */
@@ -890,15 +909,15 @@ hypre_SSAMGCoarsen( void               *ssamg_vdata,
 
          if ((cdir > -1) && (l < (max_levels - 1)))
          {
-            coarse_flag = 1;
-            cdir_l[l][part] = cdir;
-
             /* don't coarsen if a periodic direction and not divisible by 2 */
             if ((periodic[part][cdir]) && (periodic[part][cdir] % 2))
             {
                cdir_l[l][part] = -1;
                continue;
             }
+
+            coarse_flag = 1;
+            cdir_l[l][part] = cdir;
 
             if (hypre_IndexD(coarsen[part], cdir) != 0)
             {
@@ -919,7 +938,6 @@ hypre_SSAMGCoarsen( void               *ssamg_vdata,
 
             /* set cindex and stride */
             hypre_SetIndex(cindex, 0);
-            hypre_SetIndex(strides[part], 1);
             hypre_IndexD(strides[part], cdir) = 2;
 
             /* update dxyz and coarsen cbox*/

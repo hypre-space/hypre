@@ -54,8 +54,12 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
    HYPRE_Int              i, l;
    char                   marker_name[32];
 #ifdef DEBUG_SOLVE
+   const HYPRE_Int        debug_correction = 1;
    char                   filename[255];
+#else
+   const HYPRE_Int        debug_correction = 0;
 #endif
+   const HYPRE_Int        keep_fine_correction = debug_correction || ((tol > 0.0) && rel_change);
 
    HYPRE_ANNOTATE_FUNC_BEGIN;
    hypre_GpuProfilingPushRange("SSAMG-Solve");
@@ -299,9 +303,14 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
             HYPRE_ANNOTATE_REGION_BEGIN("%s", "Interpolation");
             hypre_GpuProfilingPushRange("Interpolation");
 
+            hypre_SStructVector *y = (debug_correction) ? e_l[l] : x_l[l];
             hypre_SStructMatvecCompute(interp_data_l[l],
                                        1.0, P_l[l], x_l[l + 1],
-                                       1.0, x_l[l], x_l[l]);
+                                       (debug_correction) ? 0.0 : 1.0, y, y);
+            if (debug_correction)
+            {
+               hypre_SStructAxpy(1.0, e_l[l], x_l[l]);
+            }
 
             hypre_GpuProfilingPopRange();
             hypre_GpuProfilingPopRange();
@@ -340,9 +349,15 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
          HYPRE_ANNOTATE_REGION_BEGIN("%s", "Interpolation");
          hypre_GpuProfilingPushRange("Interpolation");
 
+         /* RelChange and debug output need the interpolation correction itself. */
+         hypre_SStructVector *y = (keep_fine_correction) ? e_l[0] : x_l[0];
          hypre_SStructMatvecCompute(interp_data_l[0],
                                     1.0, P_l[0], x_l[1],
-                                    1.0, x_l[0], x_l[0]);
+                                    (keep_fine_correction) ? 0.0 : 1.0, y, y);
+         if (keep_fine_correction)
+         {
+            hypre_SStructAxpy(1.0, e_l[0], x_l[0]);
+         }
 
          hypre_GpuProfilingPopRange();
          //hypre_GpuProfilingPopRange();
