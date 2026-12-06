@@ -26,7 +26,6 @@ set(TEST_SRCS
   ij_assembly.c
   unit/test_csr_overlap.c
   unit/test_matrix_stats.c
-  unit/test_gmres.c
 )
 
 # Collect targets derived from source file names

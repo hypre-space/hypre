@@ -3334,6 +3334,7 @@ hypre_BoomerAMGGetGridHierarchy( void       *data,
       // get local size and allocate some memory
       local_size = hypre_CSRMatrixNumRows(hypre_ParCSRMatrixDiag(A_array[0]));
       wbuff  = hypre_CTAlloc(HYPRE_Int, (2 * local_size), HYPRE_MEMORY_HOST);
+      ibuff  = wbuff;
       cbuff  = wbuff + local_size;
 
       num_levels = hypre_ParAMGDataNumLevels(amg_data);
