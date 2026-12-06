@@ -78,6 +78,7 @@ src/test/test_mp_pcg_3d
 src/test/zboxloop
 src/test/zboxloop.exe
 src/test/test_csr_overlap
+src/test/test_ij_getvalues
 src/test/test_matrix_stats
 src/test/test_pcg
 src/examples/ex[0-9]

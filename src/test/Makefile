@@ -75,6 +75,7 @@ HYPRE_DRIVERS =\
 
 HYPRE_UNIT_TESTS =\
  unit/test_csr_overlap.c\
+ unit/test_ij_getvalues.c\
  unit/test_matrix_stats.c\
  unit/test_pcg.c\
 
@@ -229,6 +230,10 @@ unit/%.o: unit/%.c
 	${CC} ${CFLAGS} -c $< -o $@
 
 test_csr_overlap: unit/test_csr_overlap.o
+	@echo  "Building" $@ "... "
+	${LINK_CC} -o $@ $< ${LFLAGS}
+
+test_ij_getvalues: unit/test_ij_getvalues.o
 	@echo  "Building" $@ "... "
 	${LINK_CC} -o $@ $< ${LFLAGS}
 
