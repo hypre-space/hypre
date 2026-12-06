@@ -299,10 +299,16 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
             HYPRE_ANNOTATE_REGION_BEGIN("%s", "Interpolation");
             hypre_GpuProfilingPushRange("Interpolation");
 
+#ifdef DEBUG_SOLVE
             hypre_SStructMatvecCompute(interp_data_l[l],
                                        1.0, P_l[l], x_l[l + 1],
                                        0.0, e_l[l], e_l[l]);
             hypre_SStructAxpy(1.0, e_l[l], x_l[l]);
+#else
+            hypre_SStructMatvecCompute(interp_data_l[l],
+                                       1.0, P_l[l], x_l[l + 1],
+                                       1.0, x_l[l], x_l[l]);
+#endif
 
             hypre_GpuProfilingPopRange();
             hypre_GpuProfilingPopRange();
@@ -341,10 +347,20 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
          HYPRE_ANNOTATE_REGION_BEGIN("%s", "Interpolation");
          hypre_GpuProfilingPushRange("Interpolation");
 
+         /* RelChange and debug output need the interpolation correction itself. */
+#ifdef DEBUG_SOLVE
+         HYPRE_Int keep_correction = 1;
+#else
+         HYPRE_Int keep_correction = (tol > 0.0) && rel_change;
+#endif
+         hypre_SStructVector *y = (keep_correction) ? e_l[0] : x_l[0];
          hypre_SStructMatvecCompute(interp_data_l[0],
                                     1.0, P_l[0], x_l[1],
-                                    0.0, e_l[0], e_l[0]);
-         hypre_SStructAxpy(1.0, e_l[0], x_l[0]);
+                                    (keep_correction) ? 0.0 : 1.0, y, y);
+         if (keep_correction)
+         {
+            hypre_SStructAxpy(1.0, e_l[0], x_l[0]);
+         }
 
          hypre_GpuProfilingPopRange();
          //hypre_GpuProfilingPopRange();
