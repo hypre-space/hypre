@@ -43,8 +43,6 @@ hypre_SSAMGCreate( hypre_MPI_Comm comm )
    /* Coarse solver defaults */
    (ssamg_data -> csolver)          = NULL;
    (ssamg_data -> ij_Ac)            = NULL;
-   (ssamg_data -> par_b)            = NULL;
-   (ssamg_data -> par_x)            = NULL;
    (ssamg_data -> csolver_type)     = 0;
    (ssamg_data -> num_coarse_relax) = -1;
    (ssamg_data -> max_coarse_size)  = 0;
@@ -75,11 +73,8 @@ hypre_SSAMGDestroy( void *ssamg_vdata )
 
    if (ssamg_data)
    {
-      if (hypre_SSAMGDataLogging(ssamg_data) > 0)
-      {
-         hypre_TFree(ssamg_data -> norms, HYPRE_MEMORY_HOST);
-         hypre_TFree(ssamg_data -> rel_norms, HYPRE_MEMORY_HOST);
-      }
+      hypre_TFree(ssamg_data -> norms, HYPRE_MEMORY_HOST);
+      hypre_TFree(ssamg_data -> rel_norms, HYPRE_MEMORY_HOST);
 
       if (hypre_SSAMGDataNumLevels(ssamg_data) > -1)
       {
@@ -442,6 +437,11 @@ hypre_SSAMGSetLogging( void       *ssamg_vdata,
    hypre_SSAMGData *ssamg_data = (hypre_SSAMGData *) ssamg_vdata;
 
    hypre_SSAMGDataLogging(ssamg_data) = logging;
+   if (logging <= 0)
+   {
+      hypre_TFree(ssamg_data -> norms, HYPRE_MEMORY_HOST);
+      hypre_TFree(ssamg_data -> rel_norms, HYPRE_MEMORY_HOST);
+   }
 
    return hypre_error_flag;
 }
@@ -473,14 +473,14 @@ hypre_SSAMGPrintLogging( void *ssamg_vdata )
       hypre_printf("% 5d    %e    %f     %e\n", 0, norms[0], convr, rel_norms[0]);
       for (i = print_freq; i < num_iterations; i = (i + print_freq))
       {
-         convr = norms[i] / norms[i - 1];
+         convr = (norms[i - 1] > 0.0) ? norms[i] / norms[i - 1] : 0.0;
          hypre_printf("% 5d    %e    %f     %e\n", i, norms[i], convr, rel_norms[i]);
       }
 
       if ((i != num_iterations - 1) && (num_iterations > 0))
       {
          i = num_iterations;
-         convr = norms[i] / norms[i - 1];
+         convr = (norms[i - 1] > 0.0) ? norms[i] / norms[i - 1] : 0.0;
          hypre_printf("% 5d    %e    %f     %e\n", i, norms[i], convr, rel_norms[i]);
       }
 
@@ -518,14 +518,13 @@ hypre_SSAMGGetFinalRelativeResidualNorm( void       *ssamg_vdata,
 {
    hypre_SSAMGData *ssamg_data = (hypre_SSAMGData *) ssamg_vdata;
 
-   HYPRE_Int        max_iter        = hypre_SSAMGDataMaxIter(ssamg_data);
    HYPRE_Int        num_iterations  = hypre_SSAMGDataNumIterations(ssamg_data);
    HYPRE_Int        logging         = hypre_SSAMGDataLogging(ssamg_data);
    HYPRE_Real      *rel_norms       = hypre_SSAMGDataRelNorms(ssamg_data);
 
    if (logging > 0)
    {
-      if (max_iter == 0)
+      if (!rel_norms || num_iterations == 0)
       {
          hypre_error_in_arg(1);
       }

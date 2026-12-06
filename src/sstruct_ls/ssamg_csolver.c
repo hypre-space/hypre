@@ -50,6 +50,13 @@ hypre_SSAMGCoarseSolverSetup( void *ssamg_vdata )
    hypre_GpuProfilingPushRange(marker_name);
    HYPRE_ANNOTATE_MGLEVEL_BEGIN(l);
 
+   /* The finest level needs a matvec for the outer residual check. */
+   if (csolver_type == 0 || num_levels == 1)
+   {
+      hypre_SStructMatvecCreate(&matvec_data_l[l]);
+      hypre_SStructMatvecSetup(matvec_data_l[l], A_l[l], x_l[l]);
+   }
+
    if (csolver_type == 0)
    {
       /* Compute maximum number of relaxation sweeps in the coarse grid if requested */
@@ -73,8 +80,6 @@ hypre_SSAMGCoarseSolverSetup( void *ssamg_vdata )
          hypre_SSAMGDataNumCoarseRelax(ssamg_data) = num_crelax;
       }
 
-      hypre_SStructMatvecCreate(&matvec_data_l[l]);
-      hypre_SStructMatvecSetup(matvec_data_l[l], A_l[l], x_l[l]);
       hypre_SSAMGRelaxCreate(comm, nparts, &relax_data_l[l]);
       hypre_SSAMGRelaxSetTol(relax_data_l[l], 0.0);
       hypre_SSAMGRelaxSetWeights(relax_data_l[l], relax_weights[l]);
@@ -104,6 +109,10 @@ hypre_SSAMGCoarseSolverSetup( void *ssamg_vdata )
       {
          HYPRE_BoomerAMGSetMaxIter(csolver, num_crelax);
       }
+      else if (num_levels == 1)
+      {
+         HYPRE_BoomerAMGSetMaxIter(csolver, 1);
+      }
       HYPRE_BoomerAMGSetTol(csolver, 0.0);
       HYPRE_BoomerAMGSetPrintLevel(csolver, 0);
       HYPRE_BoomerAMGSetLogging(csolver, 1);
@@ -113,8 +122,6 @@ hypre_SSAMGCoarseSolverSetup( void *ssamg_vdata )
 
       (ssamg_data -> csolver) = csolver;
       (ssamg_data -> ij_Ac)   = ij_Ac;
-      (ssamg_data -> par_x)   = par_x;
-      (ssamg_data -> par_b)   = par_b;
    }
    else
    {
@@ -144,8 +151,6 @@ hypre_SSAMGCoarseSolve( void *ssamg_vdata )
    hypre_SStructVector  **b_l     = (ssamg_data -> b_l);
    HYPRE_Solver           csolver = (ssamg_data -> csolver);
    HYPRE_IJMatrix         ij_Ac   = (ssamg_data -> ij_Ac);
-   hypre_ParVector       *par_x   = (ssamg_data -> par_x);
-   hypre_ParVector       *par_b   = (ssamg_data -> par_b);
    hypre_ParCSRMatrix    *par_Ac;
 
    HYPRE_Int              l;
@@ -161,9 +166,13 @@ hypre_SSAMGCoarseSolve( void *ssamg_vdata )
    }
    else if (csolver_type == 1)
    {
-      hypre_SStructVectorSetConstantValues(x_l[l], 0.0);
+      if (num_levels > 1)
+      {
+         hypre_SStructVectorSetConstantValues(x_l[l], 0.0);
+      }
       HYPRE_IJMatrixGetObject(ij_Ac, (void **) &par_Ac);
-      HYPRE_BoomerAMGSolve(csolver, par_Ac, par_b, par_x);
+      HYPRE_BoomerAMGSolve(csolver, par_Ac, hypre_SStructVectorParVector(b_l[l]),
+                           hypre_SStructVectorParVector(x_l[l]));
    }
    else
    {
@@ -199,17 +208,18 @@ hypre_SSAMGCoarseSolverDestroy( void *ssamg_vdata )
    hypre_TFree(ssamg_data -> cdir_l[l], HYPRE_MEMORY_HOST);
    hypre_TFree(ssamg_data -> active_l[l], HYPRE_MEMORY_HOST);
    hypre_TFree(ssamg_data -> relax_weights[l], HYPRE_MEMORY_HOST);
+   if (csolver_type == 0 || num_levels == 1)
+   {
+      hypre_SStructMatvecDestroy(ssamg_data -> matvec_data_l[l]);
+   }
    if (csolver_type == 0)
    {
       hypre_SSAMGRelaxDestroy(ssamg_data -> relax_data_l[l]);
-      hypre_SStructMatvecDestroy(ssamg_data -> matvec_data_l[l]);
    }
    else if (csolver_type == 1)
    {
       HYPRE_BoomerAMGDestroy(ssamg_data -> csolver);
       HYPRE_IJMatrixDestroy(ssamg_data -> ij_Ac);
-      (ssamg_data -> par_x) = NULL;
-      (ssamg_data -> par_b) = NULL;
    }
    else
    {

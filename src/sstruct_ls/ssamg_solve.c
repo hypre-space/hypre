@@ -30,8 +30,6 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
    HYPRE_Int              num_pre_relax   =  hypre_SSAMGDataNumPreRelax(ssamg_data);
    HYPRE_Int              num_post_relax  =  hypre_SSAMGDataNumPosRelax(ssamg_data);
    HYPRE_Int              num_levels      =  hypre_SSAMGDataNumLevels(ssamg_data);
-   HYPRE_Real            *norms           =  hypre_SSAMGDataNorms(ssamg_data);
-   HYPRE_Real            *rel_norms       =  hypre_SSAMGDataRelNorms(ssamg_data);
    HYPRE_Int            **active_l        =  hypre_SSAMGDataActivel(ssamg_data);
 
    /* Work data structures */
@@ -51,15 +49,19 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
    /* Local Variables */
    HYPRE_Real             b_dot_b = 1.0, r_dot_r, eps = 0;
    HYPRE_Real             e_dot_e = 0.0, x_dot_x = 1.0;
+   HYPRE_Real            *norms, *rel_norms;
    HYPRE_Int              i, l;
    char                   marker_name[32];
+   const HYPRE_Int        coarse_only = (num_levels == 1) &&
+                                        (hypre_SSAMGDataCSolverType(ssamg_data) == 1);
 #ifdef DEBUG_SOLVE
    const HYPRE_Int        debug_correction = 1;
    char                   filename[255];
 #else
    const HYPRE_Int        debug_correction = 0;
 #endif
-   const HYPRE_Int        keep_fine_correction = debug_correction || ((tol > 0.0) && rel_change);
+   const HYPRE_Int        check_rel_change = (tol > 0.0) && rel_change;
+   const HYPRE_Int        keep_fine_correction = debug_correction || check_rel_change;
 
    HYPRE_ANNOTATE_FUNC_BEGIN;
    hypre_GpuProfilingPushRange("SSAMG-Solve");
@@ -82,8 +84,7 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
 
    (ssamg_data -> num_iterations) = 0;
 
-   /* if max_iter is zero, return */
-   if (max_iter == 0)
+   if (max_iter <= 0)
    {
       /* if using a zero initial guess, return zero */
       if (zero_guess)
@@ -98,32 +99,29 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
       return hypre_error_flag;
    }
 
-   /* part of convergence check */
-   if (tol > 0.)
+   if (coarse_only && zero_guess)
    {
-      /* eps = (tol^2) */
+      hypre_SStructVectorSetConstantValues(x_l[0], 0.0);
+   }
+
+   /* Logging and the iteration limit can change after setup. */
+   if (logging > 0)
+   {
+      size_t count = (size_t) max_iter + 1;
+      ssamg_data -> norms = hypre_TReAlloc(ssamg_data -> norms, HYPRE_Real, count, HYPRE_MEMORY_HOST);
+      ssamg_data -> rel_norms = hypre_TReAlloc(ssamg_data -> rel_norms, HYPRE_Real, count,
+                                               HYPRE_MEMORY_HOST);
+   }
+   norms = hypre_SSAMGDataNorms(ssamg_data);
+   rel_norms = hypre_SSAMGDataRelNorms(ssamg_data);
+
+   if ((tol > 0.0) || (logging > 0))
+   {
       hypre_SStructInnerProd(b_l[0], b_l[0], &b_dot_b);
       eps = tol * tol;
-
-      if (logging > 0)
-      {
-         norms[0]     = 0.0;
-         rel_norms[0] = 0.0;
-      }
-
       if (!(b_dot_b > 0.0))
       {
-#if 0
-         /* if rhs is zero, return a zero solution */
-         hypre_SStructVectorSetConstantValues(x_l[0], 0.0);
-         hypre_EndTiming(ssamg_data -> time_index);
-         hypre_GpuProfilingPopRange();
-         HYPRE_ANNOTATE_FUNC_END;
-
-         return hypre_error_flag;
-#else
          b_dot_b = 1.0;
-#endif
       }
    }
 
@@ -153,16 +151,19 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
       hypre_sprintf(marker_name, "%s-%d", "SSAMG Level", 0);
       hypre_GpuProfilingPushRange(marker_name);
 
-      /* fine grid pre-relaxation */
-      HYPRE_ANNOTATE_REGION_BEGIN("%s", "Relaxation");
-      hypre_GpuProfilingPushRange("Relaxation");
-      hypre_SSAMGRelaxSetPreRelax(relax_data_l[0]);
-      hypre_SSAMGRelaxSetMaxIter(relax_data_l[0], num_pre_relax);
-      hypre_SSAMGRelaxSetZeroGuess(relax_data_l[0], zero_guess);
-      hypre_SSAMGRelax(relax_data_l[0], A_l[0], b_l[0], x_l[0]);
-      zero_guess = 0;
-      hypre_GpuProfilingPopRange();
-      HYPRE_ANNOTATE_REGION_END("%s", "Relaxation");
+      if (!coarse_only)
+      {
+         /* fine grid pre-relaxation */
+         HYPRE_ANNOTATE_REGION_BEGIN("%s", "Relaxation");
+         hypre_GpuProfilingPushRange("Relaxation");
+         hypre_SSAMGRelaxSetPreRelax(relax_data_l[0]);
+         hypre_SSAMGRelaxSetMaxIter(relax_data_l[0], num_pre_relax);
+         hypre_SSAMGRelaxSetZeroGuess(relax_data_l[0], zero_guess);
+         hypre_SSAMGRelax(relax_data_l[0], A_l[0], b_l[0], x_l[0]);
+         zero_guess = 0;
+         hypre_GpuProfilingPopRange();
+         HYPRE_ANNOTATE_REGION_END("%s", "Relaxation");
+      }
 
       /* compute fine grid residual (r = b - Ax) */
       HYPRE_ANNOTATE_REGION_BEGIN("%s", "Residual");
@@ -176,7 +177,7 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
       HYPRE_ANNOTATE_REGION_END("%s", "Residual");
 
       /* convergence check */
-      if (tol > 0.0)
+      if ((tol > 0.0) || (logging > 0))
       {
          hypre_SStructInnerProd(r_l[0], r_l[0], &r_dot_r);
 
@@ -187,9 +188,10 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
          }
 
          /* always do at least 1 V-cycle */
-         if ((r_dot_r / b_dot_b < eps) && (i > 0))
+         if ((tol > 0.0) && (r_dot_r / b_dot_b < eps) && (i > 0))
          {
-            if (!rel_change || (rel_change && (e_dot_e / x_dot_x) < eps))
+            if (!check_rel_change ||
+                ((x_dot_x == 0.0) ? (e_dot_e == 0.0) : (e_dot_e / x_dot_x < eps)))
             {
                hypre_GpuProfilingPopRange();
                HYPRE_ANNOTATE_MGLEVEL_END(0);
@@ -376,7 +378,7 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
       }
 
       /* part of convergence check */
-      if ((tol > 0.0) && (rel_change))
+      if (check_rel_change)
       {
          if (num_levels > 1)
          {
@@ -390,17 +392,24 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
          }
       }
 
-      /* fine grid post-relaxation */
-      HYPRE_ANNOTATE_REGION_BEGIN("%s", "Relaxation");
-      hypre_GpuProfilingPushRange("Relaxation");
+      if (coarse_only)
+      {
+         hypre_SSAMGCoarseSolve(ssamg_vdata);
+      }
+      else
+      {
+         /* fine grid post-relaxation */
+         HYPRE_ANNOTATE_REGION_BEGIN("%s", "Relaxation");
+         hypre_GpuProfilingPushRange("Relaxation");
 
-      hypre_SSAMGRelaxSetPostRelax(relax_data_l[0]);
-      hypre_SSAMGRelaxSetMaxIter(relax_data_l[0], num_post_relax);
-      hypre_SSAMGRelaxSetZeroGuess(relax_data_l[0], 0);
-      hypre_SSAMGRelax(relax_data_l[0], A_l[0], b_l[0], x_l[0]);
+         hypre_SSAMGRelaxSetPostRelax(relax_data_l[0]);
+         hypre_SSAMGRelaxSetMaxIter(relax_data_l[0], num_post_relax);
+         hypre_SSAMGRelaxSetZeroGuess(relax_data_l[0], 0);
+         hypre_SSAMGRelax(relax_data_l[0], A_l[0], b_l[0], x_l[0]);
 
-      hypre_GpuProfilingPopRange();
-      HYPRE_ANNOTATE_REGION_END("%s", "Relaxation");
+         hypre_GpuProfilingPopRange();
+         HYPRE_ANNOTATE_REGION_END("%s", "Relaxation");
+      }
 
 #ifdef DEBUG_SOLVE
       hypre_sprintf(filename, "ssamg_xpostf.i%02d.l%02d", i, 0);
@@ -410,6 +419,15 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
       (ssamg_data -> num_iterations) = (i + 1);
       hypre_GpuProfilingPopRange();
       HYPRE_ANNOTATE_MGLEVEL_END(0);
+   }
+
+   /* On exhaustion, the last update has not had its residual checked yet. */
+   if ((logging > 0) && (i == max_iter))
+   {
+      hypre_SStructMatvecCompute(matvec_data_l[0], -1.0, A_l[0], x_l[0], 1.0, b_l[0], r_l[0]);
+      hypre_SStructInnerProd(r_l[0], r_l[0], &r_dot_r);
+      norms[i] = sqrt(r_dot_r);
+      rel_norms[i] = sqrt(r_dot_r / b_dot_b);
    }
 
 #ifdef DEBUG_SOLVE

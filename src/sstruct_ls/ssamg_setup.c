@@ -39,7 +39,6 @@ hypre_SSAMGSetup( void                 *ssamg_vdata,
    /* Solver parameters */
    MPI_Comm               comm         = hypre_SSAMGDataComm(ssamg_data);
    HYPRE_Int              non_galerkin = hypre_SSAMGDataNonGalerkin(ssamg_data);
-   HYPRE_Int              max_iter     = hypre_SSAMGDataMaxIter(ssamg_data);
    HYPRE_Int              max_levels   = hypre_SSAMGDataMaxLevels(ssamg_data);
    HYPRE_Int              interp_type  = hypre_SSAMGDataInterpType(ssamg_data);
    HYPRE_Int              relax_type   = hypre_SSAMGDataRelaxType(ssamg_data);
@@ -260,17 +259,6 @@ hypre_SSAMGSetup( void                 *ssamg_vdata,
 
    /* Set up coarse solve */
    hypre_SSAMGCoarseSolverSetup(ssamg_vdata);
-
-   /*-----------------------------------------------------
-    * Allocate space for log info
-    *-----------------------------------------------------*/
-
-   if ((ssamg_data -> logging) > 0)
-   {
-      max_iter = (ssamg_data -> max_iter);
-      (ssamg_data -> norms)     = hypre_CTAlloc(HYPRE_Real, max_iter + 1, HYPRE_MEMORY_HOST);
-      (ssamg_data -> rel_norms) = hypre_CTAlloc(HYPRE_Real, max_iter + 1, HYPRE_MEMORY_HOST);
-   }
 
    /* Print statistics */
    hypre_SSAMGPrintStats(ssamg_vdata);

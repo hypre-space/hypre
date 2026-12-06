@@ -40,8 +40,6 @@ typedef struct hypre_SSAMGData_struct
    /* Coarse solver data */
    HYPRE_Solver            csolver;
    HYPRE_IJMatrix          ij_Ac;
-   hypre_ParVector        *par_b;
-   hypre_ParVector        *par_x;
    HYPRE_Int               csolver_type;     /* coarse solver type */
    HYPRE_Int               num_coarse_relax; /* number of coarse relaxation sweeps */
    HYPRE_Int               max_coarse_size;  /* maximum size for the coarse grid */
