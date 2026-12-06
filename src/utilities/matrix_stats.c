@@ -219,7 +219,7 @@ hypre_MatrixStatsReduce(hypre_MatrixStats *local_stats,
    if (extrema_only)
    {
       HYPRE_Int has_rows = real_recv[1] >= 0.0;
-      hypre_MatrixStatsNnzrowMin(global_stats) = (has_rows) ? (HYPRE_Int) -real_recv[0] : 0;
+      hypre_MatrixStatsNnzrowMin(global_stats) = (has_rows) ? (HYPRE_Int) - real_recv[0] : 0;
       hypre_MatrixStatsNnzrowMax(global_stats) = (has_rows) ? (HYPRE_Int)  real_recv[1] : 0;
       hypre_MatrixStatsRowsumMin(global_stats) = (has_rows) ? -real_recv[2] : 0.0;
       hypre_MatrixStatsRowsumMax(global_stats) = (has_rows) ?  real_recv[3] : 0.0;
