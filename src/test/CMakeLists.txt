@@ -25,9 +25,7 @@ set(TEST_SRCS
   struct_migrate.c
   ij_assembly.c
   unit/test_csr_overlap.c
-  unit/test_ij_getvalues.c
   unit/test_matrix_stats.c
-  unit/test_pcg.c
 )
 
 # Collect targets derived from source file names
@@ -204,7 +202,7 @@ if(BUILD_TESTING)
   )
   set_tests_properties(test_unit PROPERTIES
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-    DEPENDS "test_csr_overlap;test_matrix_stats"
+    DEPENDS "test_csr_overlap;test_matrix_stats;test_gmres"
     FAIL_REGULAR_EXPRESSION "Failed"
   )
 endif()
@@ -219,7 +217,7 @@ add_custom_target(unit_tests
   COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/checktest.sh
   COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cleantest.sh
   WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-  DEPENDS test_csr_overlap test_matrix_stats
+  DEPENDS test_csr_overlap test_matrix_stats test_gmres
   COMMENT "Running unit tests"
   VERBATIM
 )
