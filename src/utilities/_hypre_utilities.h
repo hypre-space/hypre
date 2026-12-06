@@ -562,6 +562,11 @@ typedef struct hypre_MatrixStats_struct
    HYPRE_Real          actual_threshold;
    HYPRE_Real          sparsity;
 
+   /* Extrema-only mode for AMG setup statistics */
+   HYPRE_Int           extrema_only;
+   HYPRE_Real          weight_min;
+   HYPRE_Real          weight_max; /* Maximum excluding unit weights, with a floor of zero */
+
    /* Nonzeros per row statistics */
    HYPRE_Int           nnzrow_min;
    HYPRE_Int           nnzrow_max;
@@ -595,6 +600,10 @@ typedef struct hypre_MatrixStats_struct
 #define hypre_MatrixStatsSparsity(data)              ((data) -> sparsity)
 #define hypre_MatrixStatsActualNonzeros(data)        ((data) -> actual_nonzeros)
 #define hypre_MatrixStatsActualThreshold(data)       ((data) -> actual_threshold)
+
+#define hypre_MatrixStatsExtremaOnly(data)           ((data) -> extrema_only)
+#define hypre_MatrixStatsWeightMin(data)             ((data) -> weight_min)
+#define hypre_MatrixStatsWeightMax(data)             ((data) -> weight_max)
 
 #define hypre_MatrixStatsNnzrowMin(data)             ((data) -> nnzrow_min)
 #define hypre_MatrixStatsNnzrowMax(data)             ((data) -> nnzrow_max)

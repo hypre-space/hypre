@@ -32,29 +32,26 @@ hypre_BoomerAMGSetupStats( void               *amg_vdata,
 
    hypre_ParCSRMatrix **A_array;
    hypre_ParCSRMatrix **P_array;
+   hypre_MatrixStatsArray *stats_array = NULL;
 
    hypre_ParCSRBlockMatrix **A_block_array;
    hypre_ParCSRBlockMatrix **P_block_array;
 
-   hypre_CSRMatrix *A_diag, *A_diag_clone;
    HYPRE_Real      *A_diag_data;
    HYPRE_Int       *A_diag_i;
 
    hypre_CSRBlockMatrix *A_block_diag;
 
-   hypre_CSRMatrix *A_offd, *A_offd_clone;
    HYPRE_Real      *A_offd_data;
    HYPRE_Int       *A_offd_i;
 
    hypre_CSRBlockMatrix *A_block_offd;
 
-   hypre_CSRMatrix *P_diag, *P_diag_clone;
    HYPRE_Real      *P_diag_data;
    HYPRE_Int       *P_diag_i;
 
    hypre_CSRBlockMatrix *P_block_diag;
 
-   hypre_CSRMatrix *P_offd, *P_offd_clone;
    HYPRE_Real      *P_offd_data;
    HYPRE_Int       *P_offd_i;
 
@@ -77,8 +74,8 @@ hypre_BoomerAMGSetupStats( void               *amg_vdata,
    HYPRE_Int      agg_num_levels;
    HYPRE_Real   global_nonzeros;
 
-   HYPRE_Real  *send_buff;
-   HYPRE_Real  *gather_buff;
+   HYPRE_Real   send_buff[6];
+   HYPRE_Real   gather_buff[6];
 
    /* Local variables */
 
@@ -201,8 +198,6 @@ hypre_BoomerAMGSetupStats( void               *amg_vdata,
    tol = hypre_ParAMGDataTol(amg_data);
 
    block_mode  = hypre_ParAMGDataBlockMode(amg_data);
-   send_buff   = hypre_CTAlloc(HYPRE_Real,  6, HYPRE_MEMORY_HOST);
-   gather_buff = hypre_CTAlloc(HYPRE_Real, 6, HYPRE_MEMORY_HOST);
 
    if (my_id == 0)
    {
@@ -495,6 +490,16 @@ hypre_BoomerAMGSetupStats( void               *amg_vdata,
 
    num_variables = hypre_CTAlloc(HYPRE_Real, num_levels, HYPRE_MEMORY_HOST);
 
+   if (!block_mode)
+   {
+      stats_array = hypre_MatrixStatsArrayCreate(num_levels);
+      for (level = 0; level < num_levels; level++)
+      {
+         hypre_MatrixStatsExtremaOnly(hypre_MatrixStatsArrayEntry(stats_array, level)) = 1;
+      }
+      hypre_ParCSRMatrixStatsArrayCompute(num_levels, A_array, stats_array);
+   }
+
    for (level = 0; level < num_levels; level++)
    {
 
@@ -565,34 +570,32 @@ hypre_BoomerAMGSetupStats( void               *amg_vdata,
             }
          }
          avg_entries = global_nonzeros / ((HYPRE_Real) fine_size);
+
+         numrows = (HYPRE_Int)(row_starts[1] - row_starts[0]);
+         if (!numrows) /* Ignore empty ranks when taking minima. */
+         {
+            min_entries = 1000000;
+            min_rowsum =  1.0e7;
+         }
+
+         send_buff[0] = - (HYPRE_Real) min_entries;
+         send_buff[1] = (HYPRE_Real) max_entries;
+         send_buff[2] = - min_rowsum;
+         send_buff[3] = max_rowsum;
+
+         hypre_MPI_Reduce(send_buff, gather_buff, 4, HYPRE_MPI_REAL, hypre_MPI_MAX, 0, comm);
+
+         if (my_id == 0)
+         {
+            global_min_e = - (HYPRE_Int)gather_buff[0];
+            global_max_e = (HYPRE_Int)gather_buff[1];
+            global_min_rsum = - gather_buff[2];
+            global_max_rsum = gather_buff[3];
+         }
       }
       else
       {
-         A_diag = hypre_ParCSRMatrixDiag(A_array[level]);
-         if ( hypre_GetActualMemLocation(hypre_CSRMatrixMemoryLocation(A_diag)) != hypre_MEMORY_HOST )
-         {
-            A_diag_clone = hypre_CSRMatrixClone_v2(A_diag, 1, HYPRE_MEMORY_HOST);
-         }
-         else
-         {
-            A_diag_clone = A_diag;
-         }
-         A_diag_data = hypre_CSRMatrixData(A_diag_clone);
-         A_diag_i = hypre_CSRMatrixI(A_diag_clone);
-
-         A_offd = hypre_ParCSRMatrixOffd(A_array[level]);
-         if ( hypre_GetActualMemLocation(hypre_CSRMatrixMemoryLocation(A_offd)) != hypre_MEMORY_HOST )
-         {
-            A_offd_clone = hypre_CSRMatrixClone_v2(A_offd, 1, HYPRE_MEMORY_HOST);
-         }
-         else
-         {
-            A_offd_clone = A_offd;
-         }
-         A_offd_data = hypre_CSRMatrixData(A_offd_clone);
-         A_offd_i = hypre_CSRMatrixI(A_offd_clone);
-
-         row_starts = hypre_ParCSRMatrixRowStarts(A_array[level]);
+         hypre_MatrixStats *stats = hypre_MatrixStatsArrayEntry(stats_array, level);
 
          fine_size = hypre_ParCSRMatrixGlobalNumRows(A_array[level]);
          global_nonzeros = (HYPRE_Real)hypre_ParCSRMatrixDNumNonzeros(A_array[level]);
@@ -616,81 +619,15 @@ hypre_BoomerAMGSetupStats( void               *amg_vdata,
 
          sparse = global_nonzeros / ((HYPRE_Real) fine_size * (HYPRE_Real) fine_size);
 
-         min_entries = 0;
-         max_entries = 0;
-         min_rowsum = 0.0;
-         max_rowsum = 0.0;
-
-         if (hypre_CSRMatrixNumRows(A_diag))
-         {
-            min_entries = (A_diag_i[1] - A_diag_i[0]) + (A_offd_i[1] - A_offd_i[0]);
-            for (j = A_diag_i[0]; j < A_diag_i[1]; j++)
-            {
-               min_rowsum += A_diag_data[j];
-            }
-            for (j = A_offd_i[0]; j < A_offd_i[1]; j++)
-            {
-               min_rowsum += A_offd_data[j];
-            }
-
-            max_rowsum = min_rowsum;
-
-            for (j = 0; j < hypre_CSRMatrixNumRows(A_diag); j++)
-            {
-               entries = (A_diag_i[j + 1] - A_diag_i[j]) + (A_offd_i[j + 1] - A_offd_i[j]);
-               min_entries = hypre_min(entries, min_entries);
-               max_entries = hypre_max(entries, max_entries);
-
-               rowsum = 0.0;
-               for (i = A_diag_i[j]; i < A_diag_i[j + 1]; i++)
-               {
-                  rowsum += A_diag_data[i];
-               }
-
-               for (i = A_offd_i[j]; i < A_offd_i[j + 1]; i++)
-               {
-                  rowsum += A_offd_data[i];
-               }
-
-               min_rowsum = hypre_min(rowsum, min_rowsum);
-               max_rowsum = hypre_max(rowsum, max_rowsum);
-            }
-         }
          avg_entries = global_nonzeros / ((HYPRE_Real) fine_size);
-
-         if (A_diag_clone != A_diag)
-         {
-            hypre_CSRMatrixDestroy(A_diag_clone);
-         }
-
-         if (A_offd_clone != A_offd)
-         {
-            hypre_CSRMatrixDestroy(A_offd_clone);
-         }
+         global_min_e = hypre_MatrixStatsNnzrowMin(stats);
+         global_max_e = hypre_MatrixStatsNnzrowMax(stats);
+         global_min_rsum = hypre_MatrixStatsRowsumMin(stats);
+         global_max_rsum = hypre_MatrixStatsRowsumMax(stats);
       }
-
-      numrows = (HYPRE_Int)(row_starts[1] - row_starts[0]);
-      if (!numrows) /* if we don't have any rows, then don't have this count toward
-                       min row sum or min num entries */
-      {
-         min_entries = 1000000;
-         min_rowsum =  1.0e7;
-      }
-
-      send_buff[0] = - (HYPRE_Real) min_entries;
-      send_buff[1] = (HYPRE_Real) max_entries;
-      send_buff[2] = - min_rowsum;
-      send_buff[3] = max_rowsum;
-
-      hypre_MPI_Reduce(send_buff, gather_buff, 4, HYPRE_MPI_REAL, hypre_MPI_MAX, 0, comm);
 
       if (my_id == 0)
       {
-         global_min_e = - (HYPRE_Int)gather_buff[0];
-         global_max_e = (HYPRE_Int)gather_buff[1];
-         global_min_rsum = - gather_buff[2];
-         global_max_rsum = gather_buff[3];
-
          hypre_printf("%3d %*b %*.0f  %0.3f  %4d %4d",
                       level, ndigits[0], fine_size, ndigits[1], global_nonzeros,
                       sparse, global_min_e, global_max_e);
@@ -737,6 +674,11 @@ hypre_BoomerAMGSetupStats( void               *amg_vdata,
    /*-----------------------------------------------------
     *  Enter Statistics Loop
     *-----------------------------------------------------*/
+
+   if (!block_mode)
+   {
+      hypre_ParCSRMatrixStatsArrayCompute(num_levels - 1, P_array, stats_array);
+   }
 
    for (level = 0; level < num_levels - 1; level++)
    {
@@ -847,34 +789,37 @@ hypre_BoomerAMGSetupStats( void               *amg_vdata,
          }
          avg_entries = (global_nonzeros - (HYPRE_Real) coarse_size) /
                        ((HYPRE_Real) (fine_size - coarse_size));
+
+         numrows = (HYPRE_Int) (row_starts[1] - row_starts[0]);
+         if (!numrows) /* Ignore empty ranks when taking minima. */
+         {
+            min_entries = 1000000;
+            min_rowsum =  1.0e7;
+            min_weight = 1.0e7;
+         }
+
+         send_buff[0] = - (HYPRE_Real) min_entries;
+         send_buff[1] = (HYPRE_Real) max_entries;
+         send_buff[2] = - min_rowsum;
+         send_buff[3] = max_rowsum;
+         send_buff[4] = - min_weight;
+         send_buff[5] = max_weight;
+
+         hypre_MPI_Reduce(send_buff, gather_buff, 6, HYPRE_MPI_REAL, hypre_MPI_MAX, 0, comm);
+
+         if (my_id == 0)
+         {
+            global_min_e = - (HYPRE_Int)gather_buff[0];
+            global_max_e = (HYPRE_Int)gather_buff[1];
+            global_min_rsum = -gather_buff[2];
+            global_max_rsum = gather_buff[3];
+            global_min_wt = -gather_buff[4];
+            global_max_wt = gather_buff[5];
+         }
       }
       else
       {
-         P_diag = hypre_ParCSRMatrixDiag(P_array[level]);
-         if ( hypre_GetActualMemLocation(hypre_CSRMatrixMemoryLocation(P_diag)) != hypre_MEMORY_HOST )
-         {
-            P_diag_clone = hypre_CSRMatrixClone_v2(P_diag, 1, HYPRE_MEMORY_HOST);
-         }
-         else
-         {
-            P_diag_clone = P_diag;
-         }
-         P_diag_data = hypre_CSRMatrixData(P_diag_clone);
-         P_diag_i = hypre_CSRMatrixI(P_diag_clone);
-
-         P_offd = hypre_ParCSRMatrixOffd(P_array[level]);
-         if ( hypre_GetActualMemLocation(hypre_CSRMatrixMemoryLocation(P_offd)) != hypre_MEMORY_HOST )
-         {
-            P_offd_clone = hypre_CSRMatrixClone_v2(P_offd, 1, HYPRE_MEMORY_HOST);
-         }
-         else
-         {
-            P_offd_clone = P_offd;
-         }
-         P_offd_data = hypre_CSRMatrixData(P_offd_clone);
-         P_offd_i = hypre_CSRMatrixI(P_offd_clone);
-
-         row_starts = hypre_ParCSRMatrixRowStarts(P_array[level]);
+         hypre_MatrixStats *stats = hypre_MatrixStatsArrayEntry(stats_array, level);
 
          fine_size = hypre_ParCSRMatrixGlobalNumRows(P_array[level]);
          coarse_size = hypre_ParCSRMatrixGlobalNumCols(P_array[level]);
@@ -882,113 +827,18 @@ hypre_BoomerAMGSetupStats( void               *amg_vdata,
          global_nonzeros = (HYPRE_Real)hypre_ParCSRMatrixDNumNonzeros(P_array[level]);
          num_mem[level] += (HYPRE_Real) global_nonzeros;
 
-         min_weight = 1.0;
-         max_weight = 0.0;
-         max_rowsum = 0.0;
-         min_rowsum = 0.0;
-         min_entries = 0;
-         max_entries = 0;
-
-         if (hypre_CSRMatrixNumRows(P_diag))
-         {
-            if (P_diag_data) { min_weight = P_diag_data[0]; }
-            for (j = P_diag_i[0]; j < P_diag_i[1]; j++)
-            {
-               min_weight = hypre_min(min_weight, P_diag_data[j]);
-               if (P_diag_data[j] != 1.0)
-               {
-                  max_weight = hypre_max(max_weight, P_diag_data[j]);
-               }
-               min_rowsum += P_diag_data[j];
-            }
-            for (j = P_offd_i[0]; j < P_offd_i[1]; j++)
-            {
-               min_weight = hypre_min(min_weight, P_offd_data[j]);
-               if (P_offd_data[j] != 1.0)
-               {
-                  max_weight = hypre_max(max_weight, P_offd_data[j]);
-               }
-               min_rowsum += P_offd_data[j];
-            }
-
-            max_rowsum = min_rowsum;
-
-            min_entries = (P_diag_i[1] - P_diag_i[0]) + (P_offd_i[1] - P_offd_i[0]);
-            max_entries = 0;
-
-            for (j = 0; j < hypre_CSRMatrixNumRows(P_diag); j++)
-            {
-               entries = (P_diag_i[j + 1] - P_diag_i[j]) + (P_offd_i[j + 1] - P_offd_i[j]);
-               min_entries = hypre_min(entries, min_entries);
-               max_entries = hypre_max(entries, max_entries);
-
-               rowsum = 0.0;
-               for (i = P_diag_i[j]; i < P_diag_i[j + 1]; i++)
-               {
-                  min_weight = hypre_min(min_weight, P_diag_data[i]);
-                  if (P_diag_data[i] != 1.0)
-                  {
-                     max_weight = hypre_max(max_weight, P_diag_data[i]);
-                  }
-                  rowsum += P_diag_data[i];
-               }
-
-               for (i = P_offd_i[j]; i < P_offd_i[j + 1]; i++)
-               {
-                  min_weight = hypre_min(min_weight, P_offd_data[i]);
-                  if (P_offd_data[i] != 1.0)
-                  {
-                     max_weight = hypre_max(max_weight, P_offd_data[i]);
-                  }
-                  rowsum += P_offd_data[i];
-               }
-
-               min_rowsum = hypre_min(rowsum, min_rowsum);
-               max_rowsum = hypre_max(rowsum, max_rowsum);
-            }
-
-         }
          avg_entries = (global_nonzeros - (HYPRE_Real) coarse_size) /
                        ((HYPRE_Real) (fine_size - coarse_size));
-
-         if (P_diag_clone != P_diag)
-         {
-            hypre_CSRMatrixDestroy(P_diag_clone);
-         }
-
-         if (P_offd_clone != P_offd)
-         {
-            hypre_CSRMatrixDestroy(P_offd_clone);
-         }
+         global_min_e = hypre_MatrixStatsNnzrowMin(stats);
+         global_max_e = hypre_MatrixStatsNnzrowMax(stats);
+         global_min_rsum = hypre_MatrixStatsRowsumMin(stats);
+         global_max_rsum = hypre_MatrixStatsRowsumMax(stats);
+         global_min_wt = hypre_MatrixStatsWeightMin(stats);
+         global_max_wt = hypre_MatrixStatsWeightMax(stats);
       }
-
-      numrows = (HYPRE_Int) (row_starts[1] - row_starts[0]);
-      if (!numrows) /* if we don't have any rows, then don't have this count toward
-                       min row sum or min num entries */
-      {
-         min_entries = 1000000;
-         min_rowsum =  1.0e7;
-         min_weight = 1.0e7;
-      }
-
-      send_buff[0] = - (HYPRE_Real) min_entries;
-      send_buff[1] = (HYPRE_Real) max_entries;
-      send_buff[2] = - min_rowsum;
-      send_buff[3] = max_rowsum;
-      send_buff[4] = - min_weight;
-      send_buff[5] = max_weight;
-
-      hypre_MPI_Reduce(send_buff, gather_buff, 6, HYPRE_MPI_REAL, hypre_MPI_MAX, 0, comm);
 
       if (my_id == 0)
       {
-         global_min_e = - (HYPRE_Int)gather_buff[0];
-         global_max_e = (HYPRE_Int)gather_buff[1];
-         global_min_rsum = -gather_buff[2];
-         global_max_rsum = gather_buff[3];
-         global_min_wt = -gather_buff[4];
-         global_max_wt = gather_buff[5];
-
          hypre_printf("%3d %*b x %-*b %3d  %3d",
                       level, ndigits[0], fine_size, ndigits[0], coarse_size,
                       global_min_e, global_max_e);
@@ -1381,11 +1231,10 @@ hypre_BoomerAMGSetupStats( void               *amg_vdata,
       }
    }
 
+   hypre_MatrixStatsArrayDestroy(stats_array);
    hypre_TFree(num_coeffs, HYPRE_MEMORY_HOST);
    hypre_TFree(num_mem, HYPRE_MEMORY_HOST);
    hypre_TFree(num_variables, HYPRE_MEMORY_HOST);
-   hypre_TFree(send_buff, HYPRE_MEMORY_HOST);
-   hypre_TFree(gather_buff, HYPRE_MEMORY_HOST);
 
    hypre_GpuProfilingPopRange();
 
