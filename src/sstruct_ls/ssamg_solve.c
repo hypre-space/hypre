@@ -301,7 +301,8 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
 
             hypre_SStructMatvecCompute(interp_data_l[l],
                                        1.0, P_l[l], x_l[l + 1],
-                                       1.0, x_l[l], x_l[l]);
+                                       0.0, e_l[l], e_l[l]);
+            hypre_SStructAxpy(1.0, e_l[l], x_l[l]);
 
             hypre_GpuProfilingPopRange();
             hypre_GpuProfilingPopRange();
@@ -342,7 +343,8 @@ hypre_SSAMGSolve( void                 *ssamg_vdata,
 
          hypre_SStructMatvecCompute(interp_data_l[0],
                                     1.0, P_l[0], x_l[1],
-                                    1.0, x_l[0], x_l[0]);
+                                    0.0, e_l[0], e_l[0]);
+         hypre_SStructAxpy(1.0, e_l[0], x_l[0]);
 
          hypre_GpuProfilingPopRange();
          //hypre_GpuProfilingPopRange();
