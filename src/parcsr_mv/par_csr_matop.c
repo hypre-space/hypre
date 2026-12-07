@@ -3311,7 +3311,7 @@ hypre_ParCSRMatrixAminvDB( hypre_ParCSRMatrix  *A,
 
       for (i = ns; i < ne; i++)
       {
-         D_tmp[i] = d[i] != 0.0 ? 1.0 / d[i] : 0.0;
+         D_tmp[i] = (d[i] != 0.0) ? (1.0 / d[i]) : 0.0;
       }
 
       num_cols = C_diag_i[ns];
