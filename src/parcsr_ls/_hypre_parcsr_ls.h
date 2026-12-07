@@ -1325,7 +1325,15 @@ typedef struct hypre_ParILUData_struct
 
    void                 *ls_last_stream;
    HYPRE_Int             ls_device;
+   HYPRE_Int             ls_cleanup_pending; /* set collectively when type-60 device setup starts */
    HYPRE_Int             ls_ready; /* complete successful type-60 setup */
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+   void                 *ls_graph[2]; /* private hypre_ILUBJLSGraphCache, L then U */
+#endif
+
+   HYPRE_Int             ls_singleblock; /* max L/U width when every level fits one block */
+   HYPRE_Int            *d_low_level_set_offsets;
+   HYPRE_Int            *d_upp_level_set_offsets;
 
    /* Level-set data for ilu_type 60 triangular solves */
    HYPRE_Int             num_low_levels;           /* number of lower triangular level sets */
@@ -1335,8 +1343,9 @@ typedef struct hypre_ParILUData_struct
    HYPRE_Int            *upp_level_set_offsets;    /* host array, length num_upp_levels+1 */
    HYPRE_Int            *d_upp_level_set_rows;     /* device array, length n */
 
-   /* Initial factorization permutation for solve gather/scatter.
-    * combined_perm_d[i] maps factor coordinates to original coordinates. */
+   /* Solve permutation: storage coordinates to original coordinates.
+    * Compose initial ordering with lower-level storage order only for
+    * structurally symmetric sparsity; asymmetric factors keep initial order. */
    HYPRE_Int            *combined_perm_d;          /* device array, length n */
 
 #endif
@@ -4008,11 +4017,25 @@ HYPRE_Int hypre_FSAISetupDevice( void *fsai_vdata, hypre_ParCSRMatrix *A,
 
 #if defined(HYPRE_USING_GPU)
 HYPRE_Int hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data);
-HYPRE_Int hypre_ILUSolveLULevelSetDevice(hypre_ParCSRMatrix *A, hypre_CSRMatrix *matLU_d,
+HYPRE_Int hypre_ILUSolveLULevelSetDevice(hypre_ParILUData *owner, hypre_ParCSRMatrix *A,
+                                         hypre_CSRMatrix *matLU_d,
                                          hypre_ParVector *f, hypre_ParVector *u, HYPRE_Int *perm,
                                          HYPRE_Int num_low_levels, HYPRE_Int *low_set_offsets, HYPRE_Int *d_low_set_rows,
                                          HYPRE_Int num_upp_levels, HYPRE_Int *upp_set_offsets, HYPRE_Int *d_upp_set_rows,
                                          hypre_ParVector *ftemp, hypre_ParVector *utemp);
+#endif
+
+/* par_ilu_bjls_device.c */
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+HYPRE_Int hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
+                                                   HYPRE_Int num_levels, HYPRE_Int *offsets, HYPRE_Int *d_offsets, HYPRE_Int *rows);
+HYPRE_Int hypre_CSRMatrixILU0LevelSetLSolve(hypre_CSRMatrix *A,
+                                            HYPRE_Int num_levels, HYPRE_Int *offsets, HYPRE_Int *rows, HYPRE_Complex *f);
+HYPRE_Int hypre_CSRMatrixILU0LevelSetUSolve(hypre_CSRMatrix *A,
+                                            HYPRE_Int num_levels, HYPRE_Int *offsets, HYPRE_Int *rows, HYPRE_Complex *f);
+HYPRE_Int hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix *A, HYPRE_Int upper,
+                                              HYPRE_Int num_levels, HYPRE_Int *offsets, HYPRE_Int *d_offsets, HYPRE_Int *rows, HYPRE_Complex *rhs,
+                                              HYPRE_Int block_capacity);
 #endif
 
 #ifdef __cplusplus

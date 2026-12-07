@@ -40,6 +40,7 @@ HEADERS =\
  par_amgdd.h\
  par_amgdd_comp_grid.h\
  par_fsai.h\
+ par_ilu_device.h\
  schwarz.h
 
 FILES =\
@@ -119,7 +120,6 @@ FILES =\
  par_interp.c\
  par_jacobi_interp.c\
  par_krylov_func.c\
- par_ilu.c\
  par_ilu_setup.c \
  par_mod_lr_interp.c\
  par_multi_interp.c\
@@ -164,6 +164,8 @@ CUFILES =\
  dsuperlu.c\
  par_amg_setup.c\
  par_ge_device.c\
+ par_ilu.c\
+ par_ilu_bjls_device.c\
  par_ilu_setup_device.c\
  par_ilu_solve_device.c\
  par_ilu_solve.c \

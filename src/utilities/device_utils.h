@@ -562,33 +562,39 @@ struct hypre_DeviceGraphData
    HYPRE_Int       is_ready; /* 0 = not yet captured, 1 = ready for graph launch */
 };
 
+/* Return native status so callers can unwind a failed stream capture. */
 #if defined(HYPRE_USING_CUDA)
 #define hypre_DeviceGraphStreamBeginCapture(stream) \
-   HYPRE_CUDA_CALL( cudaStreamBeginCapture((stream), cudaStreamCaptureModeThreadLocal) )
+   cudaStreamBeginCapture((stream), cudaStreamCaptureModeThreadLocal)
 #define hypre_DeviceGraphStreamEndCapture(stream, graph) \
-   HYPRE_CUDA_CALL( cudaStreamEndCapture((stream), (graph)) )
+   cudaStreamEndCapture((stream), (graph))
+#if CUDART_VERSION >= 12000
 #define hypre_DeviceGraphInstantiate(graph_exec, graph) \
-   HYPRE_CUDA_CALL( cudaGraphInstantiate((graph_exec), (graph), 0) )
+   cudaGraphInstantiate((graph_exec), (graph), 0)
+#else
+#define hypre_DeviceGraphInstantiate(graph_exec, graph) \
+   cudaGraphInstantiate((graph_exec), (graph), NULL, NULL, 0)
+#endif
 #define hypre_DeviceGraphLaunch(graph_exec, stream) \
-   HYPRE_CUDA_CALL( cudaGraphLaunch((graph_exec), (stream)) )
+   cudaGraphLaunch((graph_exec), (stream))
 #define hypre_DeviceGraphDestroy(graph) \
-   HYPRE_CUDA_CALL( cudaGraphDestroy(graph) )
+   cudaGraphDestroy((graph))
 #define hypre_DeviceGraphExecDestroy(graph_exec) \
-   HYPRE_CUDA_CALL( cudaGraphExecDestroy(graph_exec) )
+   cudaGraphExecDestroy((graph_exec))
 #else  /* HIP */
 #define hypre_DeviceGraphStreamBeginCapture(stream) \
-   HYPRE_HIP_CALL( hipStreamBeginCapture((stream), hipStreamCaptureModeThreadLocal) )
+   hipStreamBeginCapture((stream), hipStreamCaptureModeThreadLocal)
 #define hypre_DeviceGraphStreamEndCapture(stream, graph) \
-   HYPRE_HIP_CALL( hipStreamEndCapture((stream), (graph)) )
+   hipStreamEndCapture((stream), (graph))
 #define hypre_DeviceGraphInstantiate(graph_exec, graph) \
-   HYPRE_HIP_CALL( hipGraphInstantiate((graph_exec), (graph), NULL, NULL, 0) )
+   hipGraphInstantiate((graph_exec), (graph), NULL, NULL, 0)
 #define hypre_DeviceGraphLaunch(graph_exec, stream) \
-   HYPRE_HIP_CALL( hipGraphLaunch((graph_exec), (stream)) )
+   hipGraphLaunch((graph_exec), (stream))
 #define hypre_DeviceGraphDestroy(graph) \
-   HYPRE_HIP_CALL( hipGraphDestroy(graph) )
+   hipGraphDestroy((graph))
 #define hypre_DeviceGraphExecDestroy(graph_exec) \
-   HYPRE_HIP_CALL( hipGraphExecDestroy(graph_exec) )
-#endif  /* CUDA vs HIP */
+   hipGraphExecDestroy((graph_exec))
+#endif
 
 #endif  /* HYPRE_USING_CUDA || HYPRE_USING_HIP */
 

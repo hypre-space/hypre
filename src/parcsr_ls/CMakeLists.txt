@@ -160,6 +160,7 @@ set(REGULAR_SRCS
   par_relax_device.c
   par_mod_multi_interp_device.c
   par_mgr_device.c
+  par_ilu_bjls_device.c
   par_ilu_setup_device.c
   par_ilu_solve_device.c
 )
@@ -201,6 +202,7 @@ if (HYPRE_USING_GPU)
     par_ge_device.c
     par_ilu.c
     par_ilu_setup.c
+    par_ilu_bjls_device.c
     par_ilu_setup_device.c
     par_ilu_solve.c
     par_ilu_solve_device.c

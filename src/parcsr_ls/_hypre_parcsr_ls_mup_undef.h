@@ -2268,6 +2268,12 @@
 #undef rfun
 #undef rfun_rs
 #undef transpose_matrix_create
+#undef hypreGPUKernel_CSRMatrixILU0LevelSetFactorize
+#undef hypreGPUKernel_CSRMatrixILU0LevelSetFactorizeSingleBlock
+#undef hypreGPUKernel_CSRMatrixILU0LevelSetSolve
+#undef hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock
+#undef hypreGPUKernel_CSRMatrixILU0UpperStarts
+#undef hypreGPUKernel_ILUBJLSUpdate
 #undef hypre_BatchedGaussJordanSolveDevice
 #undef hypre_BlockDiagInvDevice
 #undef hypre_BoomerAMGBuildDirInterpDevice
@@ -2300,6 +2306,10 @@
 #undef hypre_BoomerAMGMakeSocFromSDevice
 #undef hypre_BoomerAMGRelaxHybridGaussSeidelDevice
 #undef hypre_BoomerAMGRelaxTwoStageGaussSeidelDevice
+#undef hypre_CSRMatrixILU0LevelSetFactorization
+#undef hypre_CSRMatrixILU0LevelSetLSolve
+#undef hypre_CSRMatrixILU0LevelSetTraverse
+#undef hypre_CSRMatrixILU0LevelSetUSolve
 #undef hypre_FSAIExtractSubSystemsDevice
 #undef hypre_FSAIGatherEntriesDevice
 #undef hypre_FSAIScalingDevice

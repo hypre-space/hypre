@@ -51,6 +51,7 @@ hypre_ILUBJLSValidateInput(hypre_CSRMatrix *A)
    for (HYPRE_Int row = 0; row < n && !bad; row++)
    {
       HYPRE_Int diag = 0, size;
+      HYPRE_Int ordered = 1, previous = -1;
       /* Bound both offsets before subtracting: a negative interior endpoint
        * can otherwise overflow even after a valid positive row prefix. */
       if (ia[row] < 0 || ia[row + 1] <= ia[row] || ia[row + 1] > nnz) { bad = 1; break; }
@@ -59,9 +60,18 @@ hypre_ILUBJLSValidateInput(hypre_CSRMatrix *A)
       {
          bad |= ja[p] < 0 || ja[p] >= n;
          diag += ja[p] == row;
+         /* Ignore the diagonal's position: both numeric column order and
+          * diagonal-first storage can have strictly ordered off-diagonals. */
+         if (ja[p] != row)
+         {
+            ordered &= ja[p] > previous;
+            previous = ja[p];
+         }
       }
       bad |= diag != 1;
-      if (!bad)
+      /* Bounded, strictly increasing off-diagonals and one diagonal prove
+       * uniqueness without sorting. Retain the general unordered-row check. */
+      if (!bad && !ordered)
       {
          /* Scratch is row-sized, even if only one row in a large sparse
           * matrix is unordered. Reuse it until a wider unordered row appears. */
@@ -204,11 +214,26 @@ hypre_ILUSetup( void               *ilu_vdata,
    }
 #endif
 
+#if defined(HYPRE_USING_GPU)
+   /* Even an empty rank participates when retiring a previous type-60 setup. */
+   HYPRE_Int had_level_set_setup = ilu_data->ls_cleanup_pending;
+   if (had_level_set_setup)
+   {
+      HYPRE_Int cleanup_failed = hypre_ILULevelSetCleanup(ilu_data), any_cleanup_failed;
+      hypre_MPI_Allreduce(&cleanup_failed, &any_cleanup_failed, 1, HYPRE_MPI_INT, hypre_MPI_MAX, comm);
+      if (any_cleanup_failed)
+      {
+         hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILU graph retirement failed on a rank; ownership retained");
+         return hypre_error_flag;
+      }
+      ilu_data->ls_cleanup_pending = 0;
+   }
+#endif
+
    /* Type 60 has an exact ILU0 CUDA/HIP contract. */
    if (ilu_type == 60)
    {
 #if defined(HYPRE_USING_GPU)
-      hypre_ILULevelSetCleanup(ilu_data);
       /* An unsuccessful setup must not leave an automatically generated
        * permutation available for a later setup with a different size/type. */
       if (qperm != perm) { hypre_TFree(qperm, perm_memory_location); }
@@ -272,7 +297,7 @@ hypre_ILUSetup( void               *ilu_vdata,
    hypre_MPI_Comm_rank(comm, &my_id);
 
 #if defined(HYPRE_USING_GPU)
-   if (ilu_type == 60 || ilu_data->combined_perm_d)
+   if (ilu_type == 60 || had_level_set_setup)
    {
       if (qperm != perm) { hypre_TFree(qperm, perm_memory_location); }
       hypre_TFree(perm, perm_memory_location);
@@ -280,7 +305,6 @@ hypre_ILUSetup( void               *ilu_vdata,
       hypre_ParILUDataPerm(ilu_data) = NULL;
       hypre_ParILUDataQPerm(ilu_data) = NULL;
    }
-   hypre_ILULevelSetCleanup(ilu_data);
    hypre_CSRMatrixDestroy(matALU_d); matALU_d = NULL;
    hypre_CSRMatrixDestroy(matSLU_d); matSLU_d = NULL;
    hypre_CSRMatrixDestroy(matBLU_d); matBLU_d = NULL;
@@ -598,6 +622,7 @@ hypre_ILUSetup( void               *ilu_vdata,
 #if defined(HYPRE_USING_GPU)
          if (exec == HYPRE_EXEC_DEVICE)
          {
+            ilu_data->ls_cleanup_pending = 1;
             hypre_ILUSetupDevice(ilu_data, matA, perm, perm, n, n,
                                  &matBLU_d, &matS, &matE_d, &matF_d);
          }
@@ -633,7 +658,15 @@ hypre_ILUSetup( void               *ilu_vdata,
       hypre_MPI_Allreduce(&failed, &any_failed, 1, HYPRE_MPI_INT, hypre_MPI_MAX, comm);
       if (any_failed)
       {
-         hypre_ILULevelSetCleanup(ilu_data);
+         HYPRE_Int cleanup_failed = hypre_ILULevelSetCleanup(ilu_data), any_cleanup_failed;
+         hypre_MPI_Allreduce(&cleanup_failed, &any_cleanup_failed, 1, HYPRE_MPI_INT, hypre_MPI_MAX, comm);
+         if (any_cleanup_failed)
+         {
+            hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Failed to release BJLS setup data");
+            HYPRE_ANNOTATE_FUNC_END;
+            return hypre_error_flag;
+         }
+         ilu_data->ls_cleanup_pending = 0;
          hypre_CSRMatrixDestroy(matBLU_d); matBLU_d = NULL;
          hypre_CSRMatrixDestroy(matE_d); matE_d = NULL;
          hypre_CSRMatrixDestroy(matF_d); matF_d = NULL;
