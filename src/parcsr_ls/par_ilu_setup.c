@@ -202,6 +202,7 @@ hypre_ILUSetup( void               *ilu_vdata,
    HYPRE_Int             num_procs, my_id;
 
 #if defined (HYPRE_USING_GPU)
+   HYPRE_Int had_level_set_setup = ilu_data->ls_cleanup_pending;
    HYPRE_ExecutionPolicy exec = hypre_GetExecPolicy1(hypre_ParCSRMatrixMemoryLocation(A));
    HYPRE_MemoryLocation perm_memory_location = matBLU_d ? hypre_CSRMatrixMemoryLocation(matBLU_d) :
                                                (matL ? hypre_ParCSRMatrixMemoryLocation(matL) : memory_location);
@@ -214,20 +215,17 @@ hypre_ILUSetup( void               *ilu_vdata,
    }
 #endif
 
-#if defined(HYPRE_USING_GPU)
-   /* Even an empty rank participates when retiring a previous type-60 setup. */
-   HYPRE_Int had_level_set_setup = ilu_data->ls_cleanup_pending;
-   if (had_level_set_setup)
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+   /* Ranks with a fresh solver still participate in the cleanup reduction. */
+   HYPRE_Int cleanup_failed = (had_level_set_setup) ? hypre_ILULevelSetCleanup(ilu_data) : 0;
+   HYPRE_Int any_cleanup_failed;
+   hypre_MPI_Allreduce(&cleanup_failed, &any_cleanup_failed, 1, HYPRE_MPI_INT, hypre_MPI_MAX, comm);
+   if (any_cleanup_failed)
    {
-      HYPRE_Int cleanup_failed = hypre_ILULevelSetCleanup(ilu_data), any_cleanup_failed;
-      hypre_MPI_Allreduce(&cleanup_failed, &any_cleanup_failed, 1, HYPRE_MPI_INT, hypre_MPI_MAX, comm);
-      if (any_cleanup_failed)
-      {
-         hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILU graph retirement failed on a rank; ownership retained");
-         return hypre_error_flag;
-      }
-      ilu_data->ls_cleanup_pending = 0;
+      hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILU graph retirement failed on a rank; ownership retained");
+      return hypre_error_flag;
    }
+   ilu_data->ls_cleanup_pending = 0;
 #endif
 
    /* Type 60 has an exact ILU0 CUDA/HIP contract. */
