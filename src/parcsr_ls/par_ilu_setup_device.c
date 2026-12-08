@@ -559,10 +559,10 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
                        HYPRE_MEMORY_DEVICE, HYPRE_MEMORY_HOST);
 
          /* Store the solve schedules and permutation. */
-         ilu_data->d_low_level_set_offsets = d_low_set_offsets;
-         ilu_data->d_upp_level_set_offsets = d_upp_set_offsets;
-         ilu_data->ls_singleblock = (max_level_set_size <= HYPRE_MAX_NTHREADS_BLOCK) ?
-                                    max_level_set_size : 0;
+         hypre_ParILUDataDLowLevelSetOffsets(ilu_data) = d_low_set_offsets;
+         hypre_ParILUDataDUppLevelSetOffsets(ilu_data) = d_upp_set_offsets;
+         hypre_ParILUDataLevelSetSingleBlock(ilu_data) =
+            (max_level_set_size <= HYPRE_MAX_NTHREADS_BLOCK) ? max_level_set_size : 0;
          hypre_ParILUDataNumLowLevels(ilu_data)       = low_num_levels;
          hypre_ParILUDataLowLevelSetOffsets(ilu_data) = h_low_set_offsets;
          hypre_ParILUDataDLowLevelSetRows(ilu_data)   = d_low_level_set_rows;

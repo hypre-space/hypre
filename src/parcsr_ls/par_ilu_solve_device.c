@@ -1250,23 +1250,23 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner,
 
    /* Launch directly on the legacy stream or for single-block schedules. */
    stream = hypre_HandleComputeStream(hypre_handle());
-   if (!stream || owner->ls_singleblock)
+   if (!stream || hypre_ParILUDataLevelSetSingleBlock(owner))
    {
       hypre_CSRMatrixILU0LevelSetTraverse(A, upper, num_levels, offsets,
                                           d_offsets, rows, rhs, HYPRE_MAX_NTHREADS_BLOCK, stream);
       return hypre_error_flag;
    }
 
-   cache = (hypre_ILUBJLSGraphCache *) owner->ls_graph[upper];
+   cache = (hypre_ILUBJLSGraphCache *) hypre_ParILUDataLevelSetGraph(owner, upper);
    if (!cache)
    {
       cache = hypre_CTAlloc(hypre_ILUBJLSGraphCache, 1, HYPRE_MEMORY_HOST);
       if (!cache) { return hypre_error_flag; }
-      owner->ls_graph[upper] = cache;
+      hypre_ParILUDataLevelSetGraph(owner, upper) = cache;
    }
 
    g = &hypre_ILUBJLSGraphCacheHandler(cache);
-   if (g->is_ready &&
+   if (hypre_DeviceGraphDataIsReady(g) &&
        (hypre_ILUBJLSGraphCacheStream(cache) != stream ||
         hypre_ILUBJLSGraphCacheI(cache) != hypre_CSRMatrixI(A) ||
         hypre_ILUBJLSGraphCacheJ(cache) != hypre_CSRMatrixJ(A) ||
@@ -1277,12 +1277,12 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner,
         hypre_ILUBJLSGraphCacheRhs(cache) != rhs ||
         hypre_ILUBJLSGraphCacheNumLevels(cache) != num_levels))
    {
-      g->is_ready = 0;
+      hypre_DeviceGraphDataIsReady(g) = 0;
    }
 
-   if (!g->is_ready)
+   if (!hypre_DeviceGraphDataIsReady(g))
    {
-      if (g->graph || g->graph_exec)
+      if (hypre_DeviceGraphDataGraph(g) || hypre_DeviceGraphDataGraphExec(g))
       {
          if (hypre_DeviceReportError(hypre_DeviceSynchronizeRaw()) ||
              !hypre_DeviceGraphReset(g)) { return hypre_error_flag; }
@@ -1299,7 +1299,8 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner,
          hypre_CSRMatrixILU0LevelSetTraverse(A, upper, num_levels, offsets, d_offsets,
                                              rows, rhs, HYPRE_MAX_NTHREADS_BLOCK, capture_stream);
          /* End capture even after a launch failure. */
-         hypre_DeviceReportError(hypre_DeviceGraphStreamEndCapture(capture_stream, &g->graph));
+         hypre_DeviceReportError(hypre_DeviceGraphStreamEndCapture(capture_stream,
+                                                                  &hypre_DeviceGraphDataGraph(g)));
       }
       hypre_DeviceReportError(hypre_DeviceStreamDestroyRaw(capture_stream));
       if (hypre_error_flag)
@@ -1307,7 +1308,8 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner,
          hypre_error_w_msg(HYPRE_ERROR_GENERIC, "BJLS triangular solve graph capture failed");
          return hypre_error_flag;
       }
-      if (hypre_DeviceReportError(hypre_DeviceGraphInstantiate(&g->graph_exec, g->graph)))
+      if (hypre_DeviceReportError(hypre_DeviceGraphInstantiate(&hypre_DeviceGraphDataGraphExec(g),
+                                                              hypre_DeviceGraphDataGraph(g))))
       {
          return hypre_error_flag;
       }
@@ -1321,12 +1323,12 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner,
       hypre_ILUBJLSGraphCacheOffsets(cache)       = offsets;
       hypre_ILUBJLSGraphCacheRhs(cache)           = rhs;
       hypre_ILUBJLSGraphCacheNumLevels(cache)     = num_levels;
-      g->is_ready = 1;
+      hypre_DeviceGraphDataIsReady(g) = 1;
    }
 
-   if (hypre_DeviceReportError(hypre_DeviceGraphLaunch(g->graph_exec, stream)))
+   if (hypre_DeviceReportError(hypre_DeviceGraphLaunch(hypre_DeviceGraphDataGraphExec(g), stream)))
    {
-      g->is_ready = 0;
+      hypre_DeviceGraphDataIsReady(g) = 0;
    }
 #else
    hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILUBJLS triangular solves require CUDA/HIP");
@@ -1423,11 +1425,13 @@ hypre_ILUSolveLULevelSetDevice(hypre_ParILUData    *owner,
    }
 
    hypre_ILUBJLSTriangularSolve(owner, 0, matLU_d, num_low_levels, low_set_offsets,
-                                owner->d_low_level_set_offsets, d_low_set_rows, utemp_data);
+                                hypre_ParILUDataDLowLevelSetOffsets(owner), d_low_set_rows,
+                                utemp_data);
    if (!hypre_error_flag)
    {
       hypre_ILUBJLSTriangularSolve(owner, 1, matLU_d, num_upp_levels, upp_set_offsets,
-                                   owner->d_upp_level_set_offsets, d_upp_set_rows, utemp_data);
+                                   hypre_ParILUDataDUppLevelSetOffsets(owner), d_upp_set_rows,
+                                   utemp_data);
    }
 
    if (hypre_error_flag)

@@ -158,9 +158,10 @@ hypre_ILUCreate( void )
 HYPRE_Int
 hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
 {
-   ilu_data->ls_ready = 0;
+   hypre_ParILUDataLevelSetReady(ilu_data) = 0;
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-   if (ilu_data->combined_perm_d || ilu_data->ls_graph[0] || ilu_data->ls_graph[1])
+   if (hypre_ParILUDataCombinedPermD(ilu_data) ||
+       hypre_ParILUDataLevelSetGraph(ilu_data, 0) || hypre_ParILUDataLevelSetGraph(ilu_data, 1))
    {
       if (hypre_DeviceSynchronizeRaw() != 0)
       {
@@ -171,28 +172,29 @@ hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
 
    for (HYPRE_Int upper = 0; upper < 2; upper++)
    {
-      hypre_ILUBJLSGraphCache *cache = (hypre_ILUBJLSGraphCache *) ilu_data->ls_graph[upper];
+      hypre_ILUBJLSGraphCache *cache = (hypre_ILUBJLSGraphCache *)
+                                      hypre_ParILUDataLevelSetGraph(ilu_data, upper);
 
       if (cache)
       {
          if (!hypre_DeviceGraphReset(&hypre_ILUBJLSGraphCacheHandler(cache))) { return 1; }
          hypre_TFree(cache, HYPRE_MEMORY_HOST);
-         ilu_data->ls_graph[upper] = NULL;
+         hypre_ParILUDataLevelSetGraph(ilu_data, upper) = NULL;
       }
    }
 #else
-   if (ilu_data->combined_perm_d) { hypre_SyncDevice(); }
+   if (hypre_ParILUDataCombinedPermD(ilu_data)) { hypre_SyncDevice(); }
 #endif
 
-   hypre_TFree(ilu_data->low_level_set_offsets, HYPRE_MEMORY_HOST);
-   hypre_TFree(ilu_data->upp_level_set_offsets, HYPRE_MEMORY_HOST);
-   hypre_TFree(ilu_data->d_low_level_set_offsets, HYPRE_MEMORY_DEVICE);
-   hypre_TFree(ilu_data->d_upp_level_set_offsets, HYPRE_MEMORY_DEVICE);
-   ilu_data->ls_singleblock = 0;
-   hypre_TFree(ilu_data->d_low_level_set_rows, HYPRE_MEMORY_DEVICE);
-   hypre_TFree(ilu_data->d_upp_level_set_rows, HYPRE_MEMORY_DEVICE);
-   hypre_TFree(ilu_data->combined_perm_d, HYPRE_MEMORY_DEVICE);
-   ilu_data->num_low_levels = ilu_data->num_upp_levels = 0;
+   hypre_TFree(hypre_ParILUDataLowLevelSetOffsets(ilu_data), HYPRE_MEMORY_HOST);
+   hypre_TFree(hypre_ParILUDataUppLevelSetOffsets(ilu_data), HYPRE_MEMORY_HOST);
+   hypre_TFree(hypre_ParILUDataDLowLevelSetOffsets(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_TFree(hypre_ParILUDataDUppLevelSetOffsets(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_ParILUDataLevelSetSingleBlock(ilu_data) = 0;
+   hypre_TFree(hypre_ParILUDataDLowLevelSetRows(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_TFree(hypre_ParILUDataDUppLevelSetRows(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_TFree(hypre_ParILUDataCombinedPermD(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_ParILUDataNumLowLevels(ilu_data) = hypre_ParILUDataNumUppLevels(ilu_data) = 0;
 
    return 0;
 }
@@ -491,7 +493,7 @@ hypre_ILUSetType( void      *ilu_vdata,
 #if defined(HYPRE_USING_GPU)
    if (ilu_type == 60)
    {
-      ilu_data->ls_ready = 0;
+      hypre_ParILUDataLevelSetReady(ilu_data) = 0;
    }
 #endif
    hypre_ParILUDataIluType(ilu_data) = ilu_type;

@@ -849,6 +849,10 @@ struct hypre_DeviceGraphData
    HYPRE_Int       is_ready; /* 0 = not yet captured, 1 = ready for graph launch */
 };
 
+#define hypre_DeviceGraphDataGraph(data)     ((data) -> graph)
+#define hypre_DeviceGraphDataGraphExec(data) ((data) -> graph_exec)
+#define hypre_DeviceGraphDataIsReady(data)   ((data) -> is_ready)
+
 /* Return native status so callers can unwind a failed stream capture. */
 #if defined(HYPRE_USING_CUDA)
 #define hypre_DeviceGraphStreamBeginCapture(stream) \
@@ -893,22 +897,24 @@ struct hypre_DeviceGraphData
 static inline bool
 hypre_DeviceGraphReset(hypre_DeviceGraphData *data)
 {
-   data->is_ready = 0;
-   if (data->graph_exec)
+   hypre_DeviceGraphDataIsReady(data) = 0;
+   if (hypre_DeviceGraphDataGraphExec(data))
    {
-      if (hypre_DeviceReportError(hypre_DeviceGraphExecDestroy(data->graph_exec)))
+      if (hypre_DeviceReportError(
+             hypre_DeviceGraphExecDestroy(hypre_DeviceGraphDataGraphExec(data))))
       {
          return false;
       }
-      data->graph_exec = NULL;
+      hypre_DeviceGraphDataGraphExec(data) = NULL;
    }
-   if (data->graph)
+
+   if (hypre_DeviceGraphDataGraph(data))
    {
-      if (hypre_DeviceReportError(hypre_DeviceGraphDestroy(data->graph)))
+      if (hypre_DeviceReportError(hypre_DeviceGraphDestroy(hypre_DeviceGraphDataGraph(data))))
       {
          return false;
       }
-      data->graph = NULL;
+      hypre_DeviceGraphDataGraph(data) = NULL;
    }
    return true;
 }

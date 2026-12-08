@@ -49,7 +49,8 @@ hypre_ILUSolve( void               *ilu_vdata,
    if (ilu_type == 60)
    {
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-      if (!ilu_data->ls_ready || ilu_data->ls_device != hypre_HandleDevice(hypre_handle()) ||
+      if (!hypre_ParILUDataLevelSetReady(ilu_data) ||
+          hypre_ParILUDataLevelSetDevice(ilu_data) != hypre_HandleDevice(hypre_handle()) ||
           hypre_ParILUDataLfil(ilu_data) != 0 || !hypre_ParILUDataTriSolve(ilu_data) ||
           hypre_ParILUDataIterativeSetupType(ilu_data))
 #endif
@@ -63,10 +64,10 @@ hypre_ILUSolve( void               *ilu_vdata,
    if (ilu_type == 60)
    {
       void *stream = (void *) hypre_HandleComputeStream(hypre_handle());
-      if (ilu_data->ls_last_stream != stream)
+      if (hypre_ParILUDataLevelSetLastStream(ilu_data) != stream)
       {
          hypre_SyncDevice();
-         ilu_data->ls_last_stream = stream;
+         hypre_ParILUDataLevelSetLastStream(ilu_data) = stream;
       }
    }
 #endif

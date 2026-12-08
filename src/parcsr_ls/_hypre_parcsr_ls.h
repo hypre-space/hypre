@@ -1415,11 +1415,23 @@ typedef struct hypre_ParILUData_struct
 #define hypre_ParILUDataUTempLower(ilu_data)                   ((ilu_data) -> Utemp_lower)
 #define hypre_ParILUDataADiagDiag(ilu_data)                    ((ilu_data) -> Adiag_diag)
 #define hypre_ParILUDataSDiagDiag(ilu_data)                    ((ilu_data) -> Sdiag_diag)
+#define hypre_ParILUDataLevelSetLastStream(ilu_data)           ((ilu_data) -> ls_last_stream)
+#define hypre_ParILUDataLevelSetDevice(ilu_data)               ((ilu_data) -> ls_device)
+#define hypre_ParILUDataLevelSetCleanupPending(ilu_data)       ((ilu_data) -> ls_cleanup_pending)
+#define hypre_ParILUDataLevelSetReady(ilu_data)                ((ilu_data) -> ls_ready)
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+#define hypre_ParILUDataLevelSetGraph(ilu_data, upper)         ((ilu_data) -> ls_graph[(upper)])
+#endif
+#define hypre_ParILUDataLevelSetSingleBlock(ilu_data)          ((ilu_data) -> ls_singleblock)
 #define hypre_ParILUDataNumLowLevels(ilu_data)                 ((ilu_data) -> num_low_levels)
 #define hypre_ParILUDataLowLevelSetOffsets(ilu_data)           ((ilu_data) -> low_level_set_offsets)
+#define hypre_ParILUDataDLowLevelSetOffsets(ilu_data) \
+   ((ilu_data) -> d_low_level_set_offsets)
 #define hypre_ParILUDataDLowLevelSetRows(ilu_data)             ((ilu_data) -> d_low_level_set_rows)
 #define hypre_ParILUDataNumUppLevels(ilu_data)                 ((ilu_data) -> num_upp_levels)
 #define hypre_ParILUDataUppLevelSetOffsets(ilu_data)           ((ilu_data) -> upp_level_set_offsets)
+#define hypre_ParILUDataDUppLevelSetOffsets(ilu_data) \
+   ((ilu_data) -> d_upp_level_set_offsets)
 #define hypre_ParILUDataDUppLevelSetRows(ilu_data)             ((ilu_data) -> d_upp_level_set_rows)
 #define hypre_ParILUDataCombinedPermD(ilu_data)                ((ilu_data) -> combined_perm_d)
 

@@ -216,7 +216,7 @@ hypre_ILUSetup( void               *ilu_vdata,
    HYPRE_Int             num_procs, my_id;
 
 #if defined(HYPRE_USING_GPU)
-   had_level_set_setup = ilu_data->ls_cleanup_pending;
+   had_level_set_setup = hypre_ParILUDataLevelSetCleanupPending(ilu_data);
    exec = hypre_GetExecPolicy1(hypre_ParCSRMatrixMemoryLocation(A));
    perm_memory_location = (matBLU_d) ? hypre_CSRMatrixMemoryLocation(matBLU_d) :
                           ((matL) ? hypre_ParCSRMatrixMemoryLocation(matL) : memory_location);
@@ -239,7 +239,7 @@ hypre_ILUSetup( void               *ilu_vdata,
       return hypre_error_flag;
    }
 
-   ilu_data->ls_cleanup_pending = 0;
+   hypre_ParILUDataLevelSetCleanupPending(ilu_data) = 0;
 #endif
 
    /* Type 60 has an exact ILU0 CUDA/HIP contract. */
@@ -634,7 +634,7 @@ hypre_ILUSetup( void               *ilu_vdata,
 #if defined(HYPRE_USING_GPU)
          if (exec == HYPRE_EXEC_DEVICE)
          {
-            ilu_data->ls_cleanup_pending = 1;
+            hypre_ParILUDataLevelSetCleanupPending(ilu_data) = 1;
             hypre_ILUSetupDevice(ilu_data, matA, perm, perm, n, n,
                                  &matBLU_d, &matS, &matE_d, &matF_d);
          }
@@ -680,7 +680,7 @@ hypre_ILUSetup( void               *ilu_vdata,
             return hypre_error_flag;
          }
 
-         ilu_data->ls_cleanup_pending = 0;
+         hypre_ParILUDataLevelSetCleanupPending(ilu_data) = 0;
          hypre_CSRMatrixDestroy(matBLU_d); matBLU_d = NULL;
          hypre_CSRMatrixDestroy(matE_d); matE_d = NULL;
          hypre_CSRMatrixDestroy(matF_d); matF_d = NULL;
@@ -1528,10 +1528,11 @@ hypre_ILUSetup( void               *ilu_vdata,
 #if defined(HYPRE_USING_GPU)
    if (ilu_type == 60)
    {
-      ilu_data->ls_ready = !hypre_error_flag;
+      hypre_ParILUDataLevelSetReady(ilu_data) = !hypre_error_flag;
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-      ilu_data->ls_device = hypre_HandleDevice(hypre_handle());
-      ilu_data->ls_last_stream = (void *) hypre_HandleComputeStream(hypre_handle());
+      hypre_ParILUDataLevelSetDevice(ilu_data) = hypre_HandleDevice(hypre_handle());
+      hypre_ParILUDataLevelSetLastStream(ilu_data) =
+         (void *) hypre_HandleComputeStream(hypre_handle());
 #endif
    }
 #endif
