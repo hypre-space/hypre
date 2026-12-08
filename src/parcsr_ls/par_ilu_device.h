@@ -11,14 +11,20 @@
 #include "_hypre_utilities.hpp"
 
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-/* ILU owns all captured identities; graph macros own no solver state.
- * A successful setup retires this cache before changing schedules or factors. */
+
+/* ILU retires these cached graphs before replacing schedules or factors. */
 struct hypre_ILUBJLSGraphCache
 {
-   hypre_DeviceGraphData handler;
-   hypre_DeviceStream stream;
-   const void *ia, *ja, *values, *rows, *offsets, *device_offsets, *rhs;
-   HYPRE_Int num_levels;
+   hypre_DeviceGraphData  handler;
+   hypre_DeviceStream     stream;
+   const void            *ia;
+   const void            *ja;
+   const void            *values;
+   const void            *rows;
+   const void            *offsets;
+   const void            *device_offsets;
+   const void            *rhs;
+   HYPRE_Int              num_levels;
 };
 
 #if defined(HYPRE_USING_CUDA)
@@ -26,7 +32,7 @@ static inline cudaError_t
 #else
 static inline hipError_t
 #endif
-hypre_ILUBJLSDeviceSynchronize()
+hypre_ILUBJLSDeviceSynchronize(void)
 {
 #if defined(HYPRE_USING_CUDA)
    return cudaDeviceSynchronize();
@@ -39,13 +45,21 @@ hypre_ILUBJLSDeviceSynchronize()
 static inline HYPRE_Int
 #if defined(HYPRE_USING_CUDA)
 hypre_ILUBJLSGraphError(cudaError_t status)
-{
-   if (status == cudaSuccess) { return 0; }
-   hypre_error_w_msg(HYPRE_ERROR_GENERIC, cudaGetErrorString(status));
 #else
 hypre_ILUBJLSGraphError(hipError_t status)
+#endif
 {
-   if (status == hipSuccess) { return 0; }
+#if defined(HYPRE_USING_CUDA)
+   if (status == cudaSuccess)
+   {
+      return 0;
+   }
+   hypre_error_w_msg(HYPRE_ERROR_GENERIC, cudaGetErrorString(status));
+#else
+   if (status == hipSuccess)
+   {
+      return 0;
+   }
    hypre_error_w_msg(HYPRE_ERROR_GENERIC, hipGetErrorString(status));
 #endif
    return 1;
@@ -56,19 +70,28 @@ hypre_ILUBJLSGraphError(hipError_t status)
 static inline HYPRE_Int
 hypre_ILUBJLSCacheReset(hypre_ILUBJLSGraphCache *cache)
 {
-   auto &handler = cache->handler;
+   hypre_DeviceGraphData &handler = cache->handler;
+
    handler.is_ready = 0;
    if (handler.graph_exec)
    {
-      if (hypre_ILUBJLSGraphError(hypre_DeviceGraphExecDestroy(handler.graph_exec))) { return 1; }
+      if (hypre_ILUBJLSGraphError(hypre_DeviceGraphExecDestroy(handler.graph_exec)))
+      {
+         return 1;
+      }
       handler.graph_exec = NULL;
    }
    if (handler.graph)
    {
-      if (hypre_ILUBJLSGraphError(hypre_DeviceGraphDestroy(handler.graph))) { return 1; }
+      if (hypre_ILUBJLSGraphError(hypre_DeviceGraphDestroy(handler.graph)))
+      {
+         return 1;
+      }
       handler.graph = NULL;
    }
    return 0;
 }
-#endif
-#endif
+
+#endif /* defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP) */
+
+#endif /* hypre_ILU_DEVICE_HEADER */
