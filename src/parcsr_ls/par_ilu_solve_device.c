@@ -1238,7 +1238,8 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
    if (!stream || owner->ls_singleblock)
    {
       if (hypre_CSRMatrixILU0LevelSetTraverse(A, upper, num_levels, offsets,
-                                              d_offsets, rows, rhs, HYPRE_MAX_NTHREADS_BLOCK))
+                                              d_offsets, rows, rhs, HYPRE_MAX_NTHREADS_BLOCK,
+                                              stream))
       {
          hypre_error_w_msg(HYPRE_ERROR_GENERIC, "BJLS triangular solve launch failed");
       }
@@ -1266,17 +1267,34 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
          if (hypre_ILUBJLSGraphError(hypre_ILUBJLSDeviceSynchronize()) ||
              hypre_ILUBJLSCacheReset(cache)) { return hypre_error_flag; }
       }
-      if (hypre_ILUBJLSGraphError(hypre_DeviceGraphStreamBeginCapture(stream)))
+      /* Keep capture independent of legacy-stream operations in the application. */
+      hypre_DeviceStream capture_stream;
+#if defined(HYPRE_USING_CUDA)
+      auto status = cudaStreamCreateWithFlags(&capture_stream, cudaStreamNonBlocking);
+#else
+      auto status = hipStreamCreateWithFlags(&capture_stream, hipStreamNonBlocking);
+#endif
+      if (hypre_ILUBJLSGraphError(status))
       {
          return hypre_error_flag;
       }
-      HYPRE_Int traversal_error = hypre_CSRMatrixILU0LevelSetTraverse(A, upper, num_levels,
-                                                                      offsets, d_offsets, rows, rhs,
-                                                                      HYPRE_MAX_NTHREADS_BLOCK);
-      /* End every successful begin, even if a launch invalidated capture. */
-      HYPRE_Int capture_error = hypre_ILUBJLSGraphError(hypre_DeviceGraphStreamEndCapture(stream,
-                                                                                          &g->graph));
-      if (traversal_error || capture_error)
+      HYPRE_Int capture_error = hypre_ILUBJLSGraphError(
+                                   hypre_DeviceGraphStreamBeginCapture(capture_stream));
+      if (!capture_error)
+      {
+         capture_error = hypre_CSRMatrixILU0LevelSetTraverse(A, upper, num_levels,
+                                                             offsets, d_offsets, rows, rhs,
+                                                             HYPRE_MAX_NTHREADS_BLOCK, capture_stream);
+         /* End every successful begin, even if a launch invalidated capture. */
+         capture_error |= hypre_ILUBJLSGraphError(
+                             hypre_DeviceGraphStreamEndCapture(capture_stream, &g->graph));
+      }
+#if defined(HYPRE_USING_CUDA)
+      status = cudaStreamDestroy(capture_stream);
+#else
+      status = hipStreamDestroy(capture_stream);
+#endif
+      if (hypre_ILUBJLSGraphError(status) || capture_error)
       {
          hypre_error_w_msg(HYPRE_ERROR_GENERIC, "BJLS triangular solve graph capture failed");
          return hypre_error_flag;
