@@ -77,8 +77,8 @@ hypre_ILUBJLSComputeLevels(hypre_CSRMatrix  *A,
             offsets[level + 1] = offsets[level] + width;
             if (width > 0)
             {
-               memcpy(rows + offsets[level], low_rows + low_offsets[low_level],
-                      (size_t) width * sizeof(HYPRE_Int));
+               hypre_TMemcpy(rows + offsets[level], low_rows + low_offsets[low_level],
+                             HYPRE_Int, width, HYPRE_MEMORY_HOST, HYPRE_MEMORY_HOST);
             }
          }
          /* The copied upper cohorts have the same maximum width as lower. */
