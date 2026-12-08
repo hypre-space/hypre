@@ -2272,7 +2272,6 @@
 #undef hypreGPUKernel_CSRMatrixILU0LevelSetFactorizeSingleBlock
 #undef hypreGPUKernel_CSRMatrixILU0LevelSetSolve
 #undef hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock
-#undef hypreGPUKernel_CSRMatrixILU0UpperStarts
 #undef hypreGPUKernel_ILUBJLSUpdate
 #undef hypre_BatchedGaussJordanSolveDevice
 #undef hypre_BlockDiagInvDevice
