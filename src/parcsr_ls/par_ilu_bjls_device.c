@@ -349,13 +349,6 @@ hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock(hypre_DeviceItem  &item,
    }
 }
 
-/* A Debug launch must not synchronize while a graph capture is active.
- * Check native launch status after each enqueue in both build modes. */
-#define hypre_ILUBJLSLaunch(kernel, grid, block, stream, ...) do { \
-   hypre_DeviceItem item = NULL; \
-   kernel <<< (grid), (block), 0, (stream) >>> \
-      (item, __VA_ARGS__); \
-} while (0)
 HYPRE_Int
 hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix *A, HYPRE_Int upper,
                                     HYPRE_Int num_levels, HYPRE_Int *offsets,
@@ -381,30 +374,31 @@ hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix *A, HYPRE_Int upper,
       {
          if (upper)
          {
-            hypre_ILUBJLSLaunch(hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock<1>,
-                                dim3(1), dim3(width), stream, end - level, d_offsets + level,
-                                rows, hypre_CSRMatrixI(A), hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
+            HYPRE_GPU_LAUNCH_ASYNC(hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock<1>,
+                                   dim3(1), dim3(width), 0, stream, end - level, d_offsets + level,
+                                   rows, hypre_CSRMatrixI(A), hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
          }
          else
          {
-            hypre_ILUBJLSLaunch(hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock<0>,
-                                dim3(1), dim3(width), stream, end - level, d_offsets + level,
-                                rows, hypre_CSRMatrixI(A), hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
+            HYPRE_GPU_LAUNCH_ASYNC(hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock<0>,
+                                   dim3(1), dim3(width), 0, stream, end - level, d_offsets + level,
+                                   rows, hypre_CSRMatrixI(A), hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
          }
          level = end - 1;
       }
       else if (upper)
       {
-         hypre_ILUBJLSLaunch(hypreGPUKernel_CSRMatrixILU0LevelSetSolve<1>, gDim, bDim, stream,
-                             size, rows + offsets[level], hypre_CSRMatrixI(A),
-                             hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
+         HYPRE_GPU_LAUNCH_ASYNC(hypreGPUKernel_CSRMatrixILU0LevelSetSolve<1>, gDim, bDim, 0, stream,
+                                size, rows + offsets[level], hypre_CSRMatrixI(A),
+                                hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
       }
       else
       {
-         hypre_ILUBJLSLaunch(hypreGPUKernel_CSRMatrixILU0LevelSetSolve<0>, gDim, bDim, stream,
-                             size, rows + offsets[level], hypre_CSRMatrixI(A),
-                             hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
+         HYPRE_GPU_LAUNCH_ASYNC(hypreGPUKernel_CSRMatrixILU0LevelSetSolve<0>, gDim, bDim, 0, stream,
+                                size, rows + offsets[level], hypre_CSRMatrixI(A),
+                                hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
       }
+      /* Check native launch status without synchronizing a capture in progress. */
 #if defined(HYPRE_USING_CUDA)
       cudaError_t error = cudaGetLastError();
       if (error != cudaSuccess) { return (HYPRE_Int) error; }
@@ -415,9 +409,6 @@ hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix *A, HYPRE_Int upper,
    }
    return 0;
 }
-
-
-#undef hypre_ILUBJLSLaunch
 
 HYPRE_Int
 hypre_CSRMatrixILU0LevelSetLSolve(hypre_CSRMatrix *A, HYPRE_Int num_levels,

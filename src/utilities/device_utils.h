@@ -367,22 +367,24 @@ typedef sycl::queue* hypre_DeviceStream;
 
 /* cuda/hip version */
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-#define HYPRE_GPU_LAUNCH2(kernel_name, gridsize, blocksize, shmem_size, ...)                                                        \
-{                                                                                                                                   \
-   if ( gridsize.x  == 0 || gridsize.y  == 0 || gridsize.z  == 0 ||                                                                 \
-        blocksize.x == 0 || blocksize.y == 0 || blocksize.z == 0 )                                                                  \
-   {                                                                                                                                \
-      /* printf("Warning %s %d: Zero CUDA grid/block (%d %d %d) (%d %d %d)\n",                                                      \
-                 __FILE__, __LINE__,                                                                                                \
-                 gridsize.x, gridsize.y, gridsize.z, blocksize.x, blocksize.y, blocksize.z); */                                     \
-   }                                                                                                                                \
-   else                                                                                                                             \
-   {                                                                                                                                \
-      hypre_DeviceItem item = NULL;                                                                                                 \
-      (kernel_name) <<< (gridsize), (blocksize), shmem_size, hypre_HandleComputeStream(hypre_handle()) >>> (item, __VA_ARGS__);     \
-      GPU_LAUNCH_SYNC;                                                                                                              \
-   }                                                                                                                                \
+#define HYPRE_GPU_LAUNCH_IMPL(kernel_name, gridsize, blocksize, shmem_size, stream, post_launch, ...) \
+{                                                                                                     \
+   if ((gridsize).x && (gridsize).y && (gridsize).z &&                                                \
+       (blocksize).x && (blocksize).y && (blocksize).z)                                               \
+   {                                                                                                  \
+      hypre_DeviceItem item = NULL;                                                                   \
+      (kernel_name) <<< (gridsize), (blocksize), (shmem_size), (stream) >>> (item, __VA_ARGS__);      \
+      post_launch;                                                                                    \
+   }                                                                                                  \
 }
+
+/* Explicit-stream launches skip Debug synchronization for graph capture. */
+#define HYPRE_GPU_LAUNCH_ASYNC(kernel_name, gridsize, blocksize, shmem_size, stream, ...) \
+   HYPRE_GPU_LAUNCH_IMPL(kernel_name, gridsize, blocksize, shmem_size, stream, (void) 0, __VA_ARGS__)
+
+#define HYPRE_GPU_LAUNCH2(kernel_name, gridsize, blocksize, shmem_size, ...) \
+   HYPRE_GPU_LAUNCH_IMPL(kernel_name, gridsize, blocksize, shmem_size, \
+                         hypre_HandleComputeStream(hypre_handle()), GPU_LAUNCH_SYNC, __VA_ARGS__)
 
 #define HYPRE_GPU_LAUNCH(kernel_name, gridsize, blocksize, ...) HYPRE_GPU_LAUNCH2(kernel_name, gridsize, blocksize, 0, __VA_ARGS__)
 #endif /* defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP) */
