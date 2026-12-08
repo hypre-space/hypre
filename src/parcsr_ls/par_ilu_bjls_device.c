@@ -10,28 +10,6 @@
 
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
 
-/* Locate each upper-triangular suffix once, instead of rescanning a pivot
- * row's lower prefix every time that row is used by another row. */
-__global__ void
-hypreGPUKernel_CSRMatrixILU0UpperStarts(hypre_DeviceItem &item,
-                                        HYPRE_Int        num_rows,
-                                        HYPRE_Int       *A_i,
-                                        HYPRE_Int       *A_j,
-                                        HYPRE_Int       *upper_starts)
-{
-   const HYPRE_Int row = (HYPRE_Int) hypre_gpu_get_grid_thread_id<1, 1>(item);
-   if (row >= num_rows) { return; }
-   HYPRE_Int first = A_i[row] + 1;
-   HYPRE_Int last = A_i[row + 1];
-   while (first < last)
-   {
-      const HYPRE_Int middle = first + (last - first) / 2;
-      if (A_j[middle] < row) { first = middle + 1; }
-      else { last = middle; }
-   }
-   upper_starts[row] = first;
-}
-
 /* One scalar row with ordered sparse updates and exact pivot checks. */
 static __device__ __forceinline__ void
 hypre_ILUBJLSFactorRow(HYPRE_Int row, HYPRE_Int *A_i, HYPRE_Int *A_j,
@@ -204,9 +182,15 @@ hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
    HYPRE_Int *d_upper_starts = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
    if (num_rows)
    {
-      dim3 gDim = hypre_GetDefaultDeviceGridDimension(num_rows, "thread", bDim);
-      HYPRE_GPU_LAUNCH(hypreGPUKernel_CSRMatrixILU0UpperStarts, gDim, bDim,
-                       num_rows, A_i, A_j, d_upper_starts);
+      /* Cache the start of each upper suffix in the sorted off-diagonal columns. */
+      const auto row_begin = thrust::make_counting_iterator<HYPRE_Int>(0);
+      HYPRE_THRUST_CALL(transform, row_begin, row_begin + num_rows, d_upper_starts,
+                        [ = ] __device__ (HYPRE_Int row)
+      {
+         const HYPRE_Int *first = A_j + A_i[row] + 1;
+         const HYPRE_Int *last = A_j + A_i[row + 1];
+         return (HYPRE_Int) (thrust::lower_bound(thrust::seq, first, last, row) - A_j);
+      });
    }
 
    /*
