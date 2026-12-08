@@ -158,30 +158,30 @@ hypre_ILUCreate( void )
 HYPRE_Int
 hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
 {
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+   hypre_ILUBJLSGraphCache *low_cache = (hypre_ILUBJLSGraphCache *)
+                                        hypre_ParILUDataLevelSetGraph(ilu_data, 0);
+   hypre_ILUBJLSGraphCache *upp_cache = (hypre_ILUBJLSGraphCache *)
+                                        hypre_ParILUDataLevelSetGraph(ilu_data, 1);
+#endif
+
    hypre_ParILUDataLevelSetReady(ilu_data) = 0;
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-   if (hypre_ParILUDataCombinedPermD(ilu_data) ||
-       hypre_ParILUDataLevelSetGraph(ilu_data, 0) || hypre_ParILUDataLevelSetGraph(ilu_data, 1))
+   if ((hypre_ParILUDataCombinedPermD(ilu_data) || low_cache || upp_cache) &&
+       hypre_DeviceSynchronizeRaw() != 0)
    {
-      if (hypre_DeviceSynchronizeRaw() != 0)
-      {
-         hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILUBJLS synchronization before cleanup failed");
-         return 1;
-      }
+      hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILUBJLS synchronization before cleanup failed");
+      return 1;
    }
 
-   for (HYPRE_Int upper = 0; upper < 2; upper++)
+   if ((low_cache && !hypre_DeviceGraphReset(&hypre_ILUBJLSGraphCacheHandler(low_cache))) ||
+       (upp_cache && !hypre_DeviceGraphReset(&hypre_ILUBJLSGraphCacheHandler(upp_cache))))
    {
-      hypre_ILUBJLSGraphCache *cache = (hypre_ILUBJLSGraphCache *)
-                                      hypre_ParILUDataLevelSetGraph(ilu_data, upper);
-
-      if (cache)
-      {
-         if (!hypre_DeviceGraphReset(&hypre_ILUBJLSGraphCacheHandler(cache))) { return 1; }
-         hypre_TFree(cache, HYPRE_MEMORY_HOST);
-         hypre_ParILUDataLevelSetGraph(ilu_data, upper) = NULL;
-      }
+      return 1;
    }
+
+   hypre_TFree(hypre_ParILUDataLevelSetGraph(ilu_data, 0), HYPRE_MEMORY_HOST);
+   hypre_TFree(hypre_ParILUDataLevelSetGraph(ilu_data, 1), HYPRE_MEMORY_HOST);
 #else
    if (hypre_ParILUDataCombinedPermD(ilu_data)) { hypre_SyncDevice(); }
 #endif
