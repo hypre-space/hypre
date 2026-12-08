@@ -40,7 +40,7 @@ HEADERS =\
  par_amgdd.h\
  par_amgdd_comp_grid.h\
  par_fsai.h\
- par_ilu_device.h\
+ par_ilu_device.hpp\
  schwarz.h
 
 FILES =\
