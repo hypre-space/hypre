@@ -294,11 +294,11 @@ HYPRE_Int
 hypre_ILUApplyUpperJacIterDevice_long_dbl( hypre_CSRMatrix *A, hypre_Vector *input, hypre_Vector *work, hypre_Vector *output, hypre_Vector *diag, HYPRE_Int upper_jacobi_iters );
 
 HYPRE_Int
-hypre_ILULevelSetCleanup_flt( hypre_ParILUData *ilu_data );
+hypre_ILULevelSetCleanup_flt( hypre_ParILUData *ilu_data, HYPRE_Int *cleanup_failed );
 HYPRE_Int
-hypre_ILULevelSetCleanup_dbl( hypre_ParILUData *ilu_data );
+hypre_ILULevelSetCleanup_dbl( hypre_ParILUData *ilu_data, HYPRE_Int *cleanup_failed );
 HYPRE_Int
-hypre_ILULevelSetCleanup_long_dbl( hypre_ParILUData *ilu_data );
+hypre_ILULevelSetCleanup_long_dbl( hypre_ParILUData *ilu_data, HYPRE_Int *cleanup_failed );
 
 HYPRE_Int
 hypre_ILUSetupDevice_flt( hypre_ParILUData *ilu_data, hypre_ParCSRMatrix *A, HYPRE_Int *perm_data, HYPRE_Int *qperm_data, HYPRE_Int n, HYPRE_Int nLU, hypre_CSRMatrix **BLUptr, hypre_ParCSRMatrix **matSptr, hypre_CSRMatrix **Eptr, hypre_CSRMatrix **Fptr );

@@ -162,7 +162,8 @@ hypre_ILUSetup( void               *ilu_vdata,
    HYPRE_ExecutionPolicy exec;
    HYPRE_MemoryLocation  perm_memory_location;
    HYPRE_Int             had_level_set_setup;
-   HYPRE_Int             cleanup_failed, any_cleanup_failed;
+   HYPRE_Int             cleanup_failed = 0;
+   HYPRE_Int             any_cleanup_failed;
 #endif
 
    hypre_ParCSRMatrix   *matA                = hypre_ParILUDataMatA(ilu_data);
@@ -231,7 +232,10 @@ hypre_ILUSetup( void               *ilu_vdata,
 
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
    /* All ranks participate in the cleanup reduction. */
-   cleanup_failed = (had_level_set_setup) ? hypre_ILULevelSetCleanup(ilu_data) : 0;
+   if (had_level_set_setup)
+   {
+      hypre_ILULevelSetCleanup(ilu_data, &cleanup_failed);
+   }
    hypre_MPI_Allreduce(&cleanup_failed, &any_cleanup_failed, 1, HYPRE_MPI_INT, hypre_MPI_MAX, comm);
    if (any_cleanup_failed)
    {
@@ -671,7 +675,7 @@ hypre_ILUSetup( void               *ilu_vdata,
       hypre_MPI_Allreduce(&failed, &any_failed, 1, HYPRE_MPI_INT, hypre_MPI_MAX, comm);
       if (any_failed)
       {
-         cleanup_failed = hypre_ILULevelSetCleanup(ilu_data);
+         hypre_ILULevelSetCleanup(ilu_data, &cleanup_failed);
          hypre_MPI_Allreduce(&cleanup_failed, &any_cleanup_failed, 1, HYPRE_MPI_INT, hypre_MPI_MAX, comm);
          if (any_cleanup_failed)
          {

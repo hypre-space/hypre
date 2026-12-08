@@ -153,10 +153,12 @@ hypre_ILUCreate( void )
  * hypre_ILULevelSetCleanup
  *
  * Retire level schedules and cached graphs before freeing factors and vectors.
+ * Report cleanup failure separately from the accumulated error flag.
  *--------------------------------------------------------------------------*/
 
 HYPRE_Int
-hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
+hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data,
+                         HYPRE_Int       *cleanup_failed)
 {
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
    hypre_ILUBJLSGraphCache *low_cache = (hypre_ILUBJLSGraphCache *)
@@ -171,13 +173,15 @@ hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
        hypre_DeviceSynchronizeRaw() != 0)
    {
       hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILUBJLS synchronization before cleanup failed");
-      return 1;
+      *cleanup_failed = 1;
+      return hypre_error_flag;
    }
 
    if ((low_cache && !hypre_DeviceGraphReset(&hypre_ILUBJLSGraphCacheHandler(low_cache))) ||
        (upp_cache && !hypre_DeviceGraphReset(&hypre_ILUBJLSGraphCacheHandler(upp_cache))))
    {
-      return 1;
+      *cleanup_failed = 1;
+      return hypre_error_flag;
    }
 
    hypre_TFree(hypre_ParILUDataLevelSetGraph(ilu_data, 0), HYPRE_MEMORY_HOST);
@@ -196,7 +200,8 @@ hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
    hypre_TFree(hypre_ParILUDataCombinedPermD(ilu_data), HYPRE_MEMORY_DEVICE);
    hypre_ParILUDataNumLowLevels(ilu_data) = hypre_ParILUDataNumUppLevels(ilu_data) = 0;
 
-   return 0;
+   *cleanup_failed = 0;
+   return hypre_error_flag;
 }
 #endif
 
@@ -209,6 +214,9 @@ hypre_ILUDestroy( void *data )
 {
    hypre_ParILUData      *ilu_data = (hypre_ParILUData*) data;
    HYPRE_MemoryLocation   memory_location;
+#if defined(HYPRE_USING_GPU)
+   HYPRE_Int              cleanup_failed;
+#endif
 
    if (ilu_data)
    {
@@ -231,7 +239,8 @@ hypre_ILUDestroy( void *data )
 
       /* GPU additional data */
 #if defined(HYPRE_USING_GPU)
-      if (hypre_ILULevelSetCleanup(ilu_data)) { return hypre_error_flag; }
+      hypre_ILULevelSetCleanup(ilu_data, &cleanup_failed);
+      if (cleanup_failed) { return hypre_error_flag; }
       hypre_ParCSRMatrixDestroy( hypre_ParILUDataAperm(ilu_data) );
       hypre_ParCSRMatrixDestroy( hypre_ParILUDataR(ilu_data) );
       hypre_ParCSRMatrixDestroy( hypre_ParILUDataP(ilu_data) );

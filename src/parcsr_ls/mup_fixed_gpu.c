@@ -331,9 +331,9 @@ hypre_ILUApplyUpperJacIterDevice( hypre_CSRMatrix *A, hypre_Vector *input, hypre
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
-hypre_ILULevelSetCleanup( hypre_ParILUData *ilu_data )
+hypre_ILULevelSetCleanup( hypre_ParILUData *ilu_data, HYPRE_Int *cleanup_failed )
 {
-   return HYPRE_CURRENTPRECISION_FUNC(hypre_ILULevelSetCleanup)( ilu_data );
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_ILULevelSetCleanup)( ilu_data, cleanup_failed );
 }
 
 /*--------------------------------------------------------------------------*/
