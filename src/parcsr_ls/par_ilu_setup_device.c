@@ -91,7 +91,7 @@ hypre_ILUBJLSComputeLevels(hypre_CSRMatrix  *A,
       {
          for (HYPRE_Int step = 0; step < num_rows; step++)
          {
-            HYPRE_Int row   = (upper) ? num_rows - 1 - step : step;
+            HYPRE_Int row   = (upper) ? (num_rows - 1 - step) : step;
             HYPRE_Int level = 0;
 
             if (upper)

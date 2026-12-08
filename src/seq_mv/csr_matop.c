@@ -2543,13 +2543,13 @@ hypre_CSRMatrixComputeLevelSetsHost(hypre_CSRMatrix  *A,
       {
          for (HYPRE_Int step = 0; step < num_rows; step++)
          {
-            HYPRE_Int row = upper ? num_rows - 1 - step : step;
+            HYPRE_Int row = (upper) ? (num_rows - 1 - step) : step;
             HYPRE_Int level = 0;
             {
                for (HYPRE_Int j = A_i[row]; j < A_i[row + 1]; j++)
                {
                   HYPRE_Int col = A_j[j];
-                  if (upper ? col > row : col < row)
+                  if ((upper) ? (col > row) : (col < row))
                   {
                      level = hypre_max(level, row_level[col] + 1);
                   }
