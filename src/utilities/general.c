@@ -323,11 +323,18 @@ hypre_GetDeviceCount(hypre_int *device_count)
    return hypre_error_flag;
 }
 
+/*--------------------------------------------------------------------------
+ * Check the last device error.
+ *--------------------------------------------------------------------------*/
+
 HYPRE_Int
-hypre_GetDeviceLastError(void)
+hypre_DeviceGetLastError(void)
 {
-#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-   hypre_DeviceGetLastError();
+#if defined(HYPRE_USING_CUDA)
+   HYPRE_CUDA_CALL( hypre_DeviceGetLastErrorRaw() );
+
+#elif defined(HYPRE_USING_HIP)
+   HYPRE_HIP_CALL( hypre_DeviceGetLastErrorRaw() );
 
 #elif defined(HYPRE_USING_SYCL)
    try
@@ -357,8 +364,8 @@ HYPRE_DeviceInitialize(void)
    hypre_Handle *handle = hypre_handle();
 
 #if !defined(HYPRE_USING_SYCL)
-   /* With sycl, cannot call hypre_GetDeviceLastError() until after device and queue setup */
-   hypre_GetDeviceLastError();
+   /* SYCL needs an initialized queue to check for errors. */
+   hypre_DeviceGetLastError();
 #endif
 
    /* Notice: the cudaStream created is specific to the device
@@ -498,10 +505,10 @@ HYPRE_Finalize(void)
 #endif
 
 #if defined(HYPRE_USING_SYCL)
-   /* With sycl, cannot call hypre_GetDeviceLastError() after destroying the handle, so do it here */
+   /* Check SYCL queue errors before destroying the handle. */
    if (exec_device)
    {
-      hypre_GetDeviceLastError();
+      hypre_DeviceGetLastError();
    }
 #endif
 
@@ -511,7 +518,7 @@ HYPRE_Finalize(void)
 #if !defined(HYPRE_USING_SYCL)
    if (exec_device)
    {
-      hypre_GetDeviceLastError();
+      hypre_DeviceGetLastError();
    }
 #endif
 

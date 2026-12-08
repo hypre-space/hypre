@@ -376,7 +376,7 @@ typedef sycl::queue* hypre_DeviceStream;
 #endif
 
 #if defined(HYPRE_DEBUG)
-#define GPU_LAUNCH_SYNC { hypre_SyncComputeStream(); hypre_GetDeviceLastError(); }
+#define GPU_LAUNCH_SYNC { hypre_SyncComputeStream(); hypre_DeviceGetLastError(); }
 #else
 #define GPU_LAUNCH_SYNC
 #endif
@@ -527,14 +527,12 @@ typedef cudaError_t hypre_DeviceStatus;
 #define hypre_DeviceSynchronizeRaw()       cudaDeviceSynchronize()
 #define hypre_DeviceGetLastErrorRaw()      cudaGetLastError()
 #define hypre_DeviceSynchronize()          HYPRE_CUDA_CALL(hypre_DeviceSynchronizeRaw())
-#define hypre_DeviceGetLastError()         HYPRE_CUDA_CALL(hypre_DeviceGetLastErrorRaw())
 #define hypre_DeviceGetErrorString(status) cudaGetErrorString(status)
 #else
 typedef hipError_t hypre_DeviceStatus;
 #define hypre_DeviceSynchronizeRaw()       hipDeviceSynchronize()
 #define hypre_DeviceGetLastErrorRaw()      hipGetLastError()
 #define hypre_DeviceSynchronize()          HYPRE_HIP_CALL(hypre_DeviceSynchronizeRaw())
-#define hypre_DeviceGetLastError()         HYPRE_HIP_CALL(hypre_DeviceGetLastErrorRaw())
 #define hypre_DeviceGetErrorString(status) hipGetErrorString(status)
 #endif
 
