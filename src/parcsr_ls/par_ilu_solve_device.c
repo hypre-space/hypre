@@ -1231,9 +1231,14 @@ hypre_ILUSolveRAPGMRESDevice(hypre_ParCSRMatrix   *A,
  *--------------------------------------------------------------------------*/
 
 static HYPRE_Int
-hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
-                             hypre_CSRMatrix *A, HYPRE_Int num_levels,
-                             HYPRE_Int *offsets, HYPRE_Int *d_offsets, HYPRE_Int *rows, HYPRE_Complex *rhs)
+hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner,
+                             HYPRE_Int         upper,
+                             hypre_CSRMatrix  *A,
+                             HYPRE_Int         num_levels,
+                             HYPRE_Int        *offsets,
+                             HYPRE_Int        *d_offsets,
+                             HYPRE_Int        *rows,
+                             HYPRE_Complex    *rhs)
 {
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
    hypre_DeviceStream      stream;
@@ -1362,7 +1367,8 @@ hypreGPUKernel_ILUBJLSUpdate(hypre_DeviceItem &item,
  *--------------------------------------------------------------------------*/
 
 HYPRE_Int
-hypre_ILUSolveLULevelSetDevice(hypre_ParILUData *owner, hypre_ParCSRMatrix  *A,
+hypre_ILUSolveLULevelSetDevice(hypre_ParILUData    *owner,
+                               hypre_ParCSRMatrix  *A,
                                hypre_CSRMatrix     *matLU_d,
                                hypre_ParVector     *f,
                                hypre_ParVector     *u,

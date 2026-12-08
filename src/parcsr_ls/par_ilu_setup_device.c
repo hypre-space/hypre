@@ -167,7 +167,8 @@ hypre_ILUBJLSComputeLevels(hypre_CSRMatrix  *A,
  *--------------------------------------------------------------------------*/
 
 static HYPRE_Int
-hypre_ILUBJLSCheckStructure(hypre_CSRMatrix *A, HYPRE_Int *symmetric)
+hypre_ILUBJLSCheckStructure(hypre_CSRMatrix *A,
+                            HYPRE_Int       *symmetric)
 {
    HYPRE_Int  n  = hypre_CSRMatrixNumRows(A);
    HYPRE_Int *ia = hypre_CSRMatrixI(A);
