@@ -1252,11 +1252,17 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
       if (!cache) { return hypre_error_flag; }
       owner->ls_graph[upper] = cache;
    }
-   auto g = &cache->handler;
-   if (g->is_ready && (cache->stream != stream || cache->ia != hypre_CSRMatrixI(A) ||
-                       cache->ja != hypre_CSRMatrixJ(A) || cache->values != hypre_CSRMatrixData(A) ||
-                       cache->offsets != offsets || cache->device_offsets != d_offsets || cache->rows != rows ||
-                       cache->rhs != rhs || cache->num_levels != num_levels))
+   auto g = &hypre_ILUBJLSGraphCacheHandler(cache);
+   if (g->is_ready &&
+       (hypre_ILUBJLSGraphCacheStream(cache) != stream ||
+        hypre_ILUBJLSGraphCacheI(cache) != hypre_CSRMatrixI(A) ||
+        hypre_ILUBJLSGraphCacheJ(cache) != hypre_CSRMatrixJ(A) ||
+        hypre_ILUBJLSGraphCacheData(cache) != hypre_CSRMatrixData(A) ||
+        hypre_ILUBJLSGraphCacheOffsets(cache) != offsets ||
+        hypre_ILUBJLSGraphCacheDeviceOffsets(cache) != d_offsets ||
+        hypre_ILUBJLSGraphCacheRows(cache) != rows ||
+        hypre_ILUBJLSGraphCacheRhs(cache) != rhs ||
+        hypre_ILUBJLSGraphCacheNumLevels(cache) != num_levels))
    {
       g->is_ready = 0;
    }
@@ -1295,15 +1301,15 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
       {
          return hypre_error_flag;
       }
-      cache->stream = stream;
-      cache->ia = hypre_CSRMatrixI(A);
-      cache->ja = hypre_CSRMatrixJ(A);
-      cache->values = hypre_CSRMatrixData(A);
-      cache->rows = rows;
-      cache->device_offsets = d_offsets;
-      cache->offsets = offsets;
-      cache->rhs = rhs;
-      cache->num_levels = num_levels;
+      hypre_ILUBJLSGraphCacheStream(cache)        = stream;
+      hypre_ILUBJLSGraphCacheI(cache)             = hypre_CSRMatrixI(A);
+      hypre_ILUBJLSGraphCacheJ(cache)             = hypre_CSRMatrixJ(A);
+      hypre_ILUBJLSGraphCacheData(cache)          = hypre_CSRMatrixData(A);
+      hypre_ILUBJLSGraphCacheRows(cache)          = rows;
+      hypre_ILUBJLSGraphCacheDeviceOffsets(cache) = d_offsets;
+      hypre_ILUBJLSGraphCacheOffsets(cache)       = offsets;
+      hypre_ILUBJLSGraphCacheRhs(cache)           = rhs;
+      hypre_ILUBJLSGraphCacheNumLevels(cache)     = num_levels;
       g->is_ready = 1;
    }
    if (hypre_DeviceReportError(hypre_DeviceGraphLaunch(g->graph_exec, stream)))

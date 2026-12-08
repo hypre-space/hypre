@@ -27,6 +27,17 @@ struct hypre_ILUBJLSGraphCache
    HYPRE_Int              num_levels;
 };
 
+#define hypre_ILUBJLSGraphCacheHandler(cache)       ((cache) -> handler)
+#define hypre_ILUBJLSGraphCacheStream(cache)        ((cache) -> stream)
+#define hypre_ILUBJLSGraphCacheI(cache)             ((cache) -> ia)
+#define hypre_ILUBJLSGraphCacheJ(cache)             ((cache) -> ja)
+#define hypre_ILUBJLSGraphCacheData(cache)          ((cache) -> values)
+#define hypre_ILUBJLSGraphCacheRows(cache)          ((cache) -> rows)
+#define hypre_ILUBJLSGraphCacheOffsets(cache)       ((cache) -> offsets)
+#define hypre_ILUBJLSGraphCacheDeviceOffsets(cache) ((cache) -> device_offsets)
+#define hypre_ILUBJLSGraphCacheRhs(cache)           ((cache) -> rhs)
+#define hypre_ILUBJLSGraphCacheNumLevels(cache)     ((cache) -> num_levels)
+
 #endif /* defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP) */
 
 #endif /* hypre_ILU_DEVICE_HEADER */

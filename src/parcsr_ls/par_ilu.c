@@ -173,7 +173,7 @@ hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
       auto cache = (hypre_ILUBJLSGraphCache *) ilu_data->ls_graph[upper];
       if (cache)
       {
-         if (!hypre_DeviceGraphReset(&cache->handler)) { return 1; }
+         if (!hypre_DeviceGraphReset(&hypre_ILUBJLSGraphCacheHandler(cache))) { return 1; }
          hypre_TFree(cache, HYPRE_MEMORY_HOST);
          ilu_data->ls_graph[upper] = NULL;
       }
