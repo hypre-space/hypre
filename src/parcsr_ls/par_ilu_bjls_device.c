@@ -440,12 +440,7 @@ hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix  *A,
       }
 
       /* Check native launch status without synchronizing a capture in progress. */
-#if defined(HYPRE_USING_CUDA)
-      cudaError_t status = cudaGetLastError();
-#else
-      hipError_t status = hipGetLastError();
-#endif
-      if (hypre_ILUBJLSGraphError(status))
+      if (hypre_ILUBJLSGraphError(hypre_DeviceGetLastError()))
       {
          return hypre_error_flag;
       }

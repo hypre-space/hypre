@@ -504,6 +504,13 @@ typedef sycl::queue* hypre_DeviceStream;
  *      macros for wrapping cuda/hip/sycl calls for error reporting
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+/* Read and clear the native error status without synchronizing. */
+#if defined(HYPRE_USING_CUDA)
+#define hypre_DeviceGetLastError() cudaGetLastError()
+#elif defined(HYPRE_USING_HIP)
+#define hypre_DeviceGetLastError() hipGetLastError()
+#endif
+
 #if defined(HYPRE_USING_CUDA)
 #define HYPRE_CUDA_CALL(call) do {                                                           \
    cudaError_t err = call;                                                                   \
