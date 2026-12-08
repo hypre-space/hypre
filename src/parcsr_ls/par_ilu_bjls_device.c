@@ -19,16 +19,6 @@ hypre_ILUBJLSFactorRow(HYPRE_Int row, HYPRE_Int *A_i, HYPRE_Int *A_j,
    const HYPRE_Int row_start = A_i[row];
    const HYPRE_Int row_end   = A_i[row + 1];
 
-   for (HYPRE_Int p = row_start; p < row_end; p++)
-   {
-      if (!isfinite(A_data[p]))
-      {
-         atomicMin(error_row, row);
-         A_data[row_start] = 0;
-         return;
-      }
-   }
-
    /*
     * Iterate lower-triangular entries of row
     */
@@ -84,6 +74,7 @@ hypre_ILUBJLSFactorRow(HYPRE_Int row, HYPRE_Int *A_i, HYPRE_Int *A_j,
          }
       }
    }
+   /* Nonfinite inputs remain nonfinite through the row updates. */
    HYPRE_Int bad = A_data[row_start] == 0;
    for (HYPRE_Int p = row_start; p < row_end; p++) { bad |= !isfinite(A_data[p]); }
    if (bad)
