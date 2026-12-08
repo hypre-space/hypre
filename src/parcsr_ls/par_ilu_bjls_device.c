@@ -12,8 +12,6 @@
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
 
 /*--------------------------------------------------------------------------
- * hypre_ILUBJLSFactorRow
- *
  * Factor one row using ordered sparse updates and check for invalid pivots.
  *--------------------------------------------------------------------------*/
 
@@ -100,8 +98,6 @@ hypre_ILUBJLSFactorRow(HYPRE_Int       row,
 }
 
 /*--------------------------------------------------------------------------
- * hypreGPUKernel_CSRMatrixILU0LevelSetFactorize
- *
  * Factor one level with one thread per row.
  *--------------------------------------------------------------------------*/
 
@@ -124,8 +120,6 @@ hypreGPUKernel_CSRMatrixILU0LevelSetFactorize(hypre_DeviceItem  &item,
 }
 
 /*--------------------------------------------------------------------------
- * hypreGPUKernel_CSRMatrixILU0LevelSetFactorizeSingleBlock
- *
  * Factor a batch of levels and synchronize the block between levels.
  *--------------------------------------------------------------------------*/
 
@@ -155,8 +149,6 @@ hypreGPUKernel_CSRMatrixILU0LevelSetFactorizeSingleBlock(hypre_DeviceItem  &item
 }
 
 /*--------------------------------------------------------------------------
- * hypre_ILUBJLSSingleBlockBatchEnd
- *
  * Find the end of a batch that fits in one block and report its widest level.
  *--------------------------------------------------------------------------*/
 
@@ -187,8 +179,6 @@ hypre_ILUBJLSSingleBlockBatchEnd(HYPRE_Int *offsets,
 }
 
 /*--------------------------------------------------------------------------
- * hypre_CSRMatrixILU0LevelSetFactorization
- *
  * Compute the ILU(0) factors in place in lower level-set order.
  *--------------------------------------------------------------------------*/
 
@@ -199,20 +189,25 @@ hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
                                          HYPRE_Int       *d_low_set_offsets,
                                          HYPRE_Int       *d_low_level_set_rows)
 {
+   HYPRE_Int       num_rows    = hypre_CSRMatrixNumRows(A);
    HYPRE_Int      *A_i         = hypre_CSRMatrixI(A);
    HYPRE_Int      *A_j         = hypre_CSRMatrixJ(A);
    HYPRE_Complex  *A_data      = hypre_CSRMatrixData(A);
 
-   HYPRE_Int       error_row   = hypre_CSRMatrixNumRows(A);
-   HYPRE_Int      *d_error_row = hypre_TAlloc(HYPRE_Int, 1, HYPRE_MEMORY_DEVICE);
-   hypre_TMemcpy(d_error_row, &error_row, HYPRE_Int, 1, HYPRE_MEMORY_DEVICE, HYPRE_MEMORY_HOST);
+   dim3            bDim        = hypre_GetDefaultDeviceBlockDimension();
+   HYPRE_Int       error_row   = num_rows;
+   HYPRE_Int      *d_error_row;
+   HYPRE_Int      *d_upper_starts;
+   char            msg[128];
 
    HYPRE_ANNOTATE_FUNC_BEGIN;
 
-   dim3 bDim = hypre_GetDefaultDeviceBlockDimension();
+   /* Seed the atomic minimum with a row index beyond the factor. */
+   d_error_row = hypre_TAlloc(HYPRE_Int, 1, HYPRE_MEMORY_DEVICE);
+   hypre_TMemcpy(d_error_row, &error_row, HYPRE_Int, 1, HYPRE_MEMORY_DEVICE, HYPRE_MEMORY_HOST);
 
-   HYPRE_Int  num_rows       = hypre_CSRMatrixNumRows(A);
-   HYPRE_Int *d_upper_starts = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
+   d_upper_starts = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
+
    if (num_rows)
    {
       /* Cache the start of each upper suffix in the sorted off-diagonal columns. */
@@ -260,13 +255,13 @@ hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
    }
 
    hypre_TMemcpy(&error_row, d_error_row, HYPRE_Int, 1, HYPRE_MEMORY_HOST, HYPRE_MEMORY_DEVICE);
+
    /* Wait for asynchronous kernels and copies before releasing pool allocations. */
    hypre_ForceSyncComputeStream();
    hypre_TFree(d_upper_starts, HYPRE_MEMORY_DEVICE);
    hypre_TFree(d_error_row, HYPRE_MEMORY_DEVICE);
-   if (error_row < hypre_CSRMatrixNumRows(A))
+   if (error_row < num_rows)
    {
-      char msg[128];
       hypre_sprintf(msg, "ILU type 60 zero/nonfinite pivot or result at factorization row %d",
                     error_row);
       hypre_error_w_msg(HYPRE_ERROR_GENERIC, msg);
@@ -278,8 +273,6 @@ hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
 }
 
 /*--------------------------------------------------------------------------
- * hypre_ILUBJLSSolveRow
- *
  * Substitute one row in serial arithmetic order and update the RHS in place.
  *--------------------------------------------------------------------------*/
 
@@ -322,8 +315,6 @@ hypre_ILUBJLSSolveRow(HYPRE_Int       row,
 }
 
 /*--------------------------------------------------------------------------
- * hypreGPUKernel_CSRMatrixILU0LevelSetSolve
- *
  * GPU kernel for one triangular level-set substitution step.
  * Levels are supplied in dependency order for the selected direction.
  * Uses diagonal-first CSR format.
@@ -352,8 +343,6 @@ hypreGPUKernel_CSRMatrixILU0LevelSetSolve(hypre_DeviceItem  &item,
 }
 
 /*--------------------------------------------------------------------------
- * hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock
- *
  * Solve a batch of triangular levels and synchronize the block between levels.
  *--------------------------------------------------------------------------*/
 
@@ -383,8 +372,6 @@ hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock(hypre_DeviceItem  &item,
 }
 
 /*--------------------------------------------------------------------------
- * hypre_CSRMatrixILU0LevelSetTraverse
- *
  * Enqueue a triangular solve on the supplied stream for execution or capture.
  *--------------------------------------------------------------------------*/
 
