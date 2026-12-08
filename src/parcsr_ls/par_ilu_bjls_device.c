@@ -342,6 +342,10 @@ hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix *A, HYPRE_Int upper,
    /* Preserve the scalar-level launch width; batching has its own capacity. */
    dim3 bDim(128);
    auto stream = static_cast<hypre_DeviceStream>(stream_handle);
+   const auto solve_level = (upper) ? hypreGPUKernel_CSRMatrixILU0LevelSetSolve<1> :
+                            hypreGPUKernel_CSRMatrixILU0LevelSetSolve<0>;
+   const auto solve_batch = (upper) ? hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock<1> :
+                            hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock<0>;
    for (HYPRE_Int level = 0; level < num_levels; level++)
    {
       HYPRE_Int size = offsets[level + 1] - offsets[level];
@@ -356,29 +360,14 @@ hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix *A, HYPRE_Int upper,
       if (d_offsets && (end > level + 1 ||
                         (block_capacity == HYPRE_MAX_NTHREADS_BLOCK && size <= block_capacity)))
       {
-         if (upper)
-         {
-            HYPRE_GPU_LAUNCH_ASYNC(hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock<1>,
-                                   dim3(1), dim3(width), 0, stream, end - level, d_offsets + level,
-                                   rows, hypre_CSRMatrixI(A), hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
-         }
-         else
-         {
-            HYPRE_GPU_LAUNCH_ASYNC(hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock<0>,
-                                   dim3(1), dim3(width), 0, stream, end - level, d_offsets + level,
-                                   rows, hypre_CSRMatrixI(A), hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
-         }
-         level = end - 1;
-      }
-      else if (upper)
-      {
-         HYPRE_GPU_LAUNCH_ASYNC(hypreGPUKernel_CSRMatrixILU0LevelSetSolve<1>, gDim, bDim, 0, stream,
-                                size, rows + offsets[level], hypre_CSRMatrixI(A),
+         HYPRE_GPU_LAUNCH_ASYNC(solve_batch, dim3(1), dim3(width), 0, stream,
+                                end - level, d_offsets + level, rows, hypre_CSRMatrixI(A),
                                 hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
+         level = end - 1;
       }
       else
       {
-         HYPRE_GPU_LAUNCH_ASYNC(hypreGPUKernel_CSRMatrixILU0LevelSetSolve<0>, gDim, bDim, 0, stream,
+         HYPRE_GPU_LAUNCH_ASYNC(solve_level, gDim, bDim, 0, stream,
                                 size, rows + offsets[level], hypre_CSRMatrixI(A),
                                 hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
       }
