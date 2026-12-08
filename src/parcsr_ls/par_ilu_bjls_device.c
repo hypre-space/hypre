@@ -150,7 +150,7 @@ hypreGPUKernel_CSRMatrixILU0LevelSetFactorizeSingleBlock(hypre_DeviceItem  &item
          hypre_ILUBJLSFactorRow(level_set_rows[offset + tid], A_i, A_j, A_data,
                                 upper_starts, error_row);
       }
-      __syncthreads();
+      block_sync(item);
    }
 }
 
@@ -378,7 +378,7 @@ hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock(hypre_DeviceItem  &item,
          hypre_ILUBJLSSolveRow<upper>(level_set_rows[offset + row_index],
                                       A_i, A_j, A_data, f);
       }
-      __syncthreads();
+      block_sync(item);
    }
 }
 
