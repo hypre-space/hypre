@@ -167,10 +167,13 @@ hypre_ILUBJLSSingleBlockBatchEnd(HYPRE_Int *offsets, HYPRE_Int first,
                                  HYPRE_Int num_levels, HYPRE_Int block_size,
                                  HYPRE_Int *max_width)
 {
+   /* Bound the number of synchronizations per launch for deep schedules. */
+   const HYPRE_Int max_batch_levels = 1024;
    HYPRE_Int end = first + 1;
    *max_width = offsets[end] - offsets[first];
    if (*max_width > block_size) { return end; }
-   while (end < num_levels && offsets[end + 1] - offsets[end] <= block_size)
+   while (end < num_levels && end - first < max_batch_levels &&
+          offsets[end + 1] - offsets[end] <= block_size)
    {
       *max_width = hypre_max(*max_width, offsets[end + 1] - offsets[end]);
       end++;
