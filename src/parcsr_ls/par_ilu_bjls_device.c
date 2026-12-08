@@ -7,6 +7,7 @@
 
 #include "_hypre_parcsr_ls.h"
 #include "_hypre_utilities.hpp"
+#include "par_ilu_device.h"
 
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
 
@@ -405,20 +406,16 @@ hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix  *A,
 
       /* Check native launch status without synchronizing a capture in progress. */
 #if defined(HYPRE_USING_CUDA)
-      cudaError_t error = cudaGetLastError();
-      if (error != cudaSuccess)
-      {
-         return (HYPRE_Int) error;
-      }
+      cudaError_t status = cudaGetLastError();
 #else
-      hipError_t error = hipGetLastError();
-      if (error != hipSuccess)
-      {
-         return (HYPRE_Int) error;
-      }
+      hipError_t status = hipGetLastError();
 #endif
+      if (hypre_ILUBJLSGraphError(status))
+      {
+         return hypre_error_flag;
+      }
    }
-   return 0;
+   return hypre_error_flag;
 }
 
 /*--------------------------------------------------------------------------
@@ -432,11 +429,9 @@ hypre_CSRMatrixILU0LevelSetLSolve(hypre_CSRMatrix  *A,
                                   HYPRE_Int        *rows,
                                   HYPRE_Complex    *f)
 {
-   if (hypre_CSRMatrixILU0LevelSetTraverse(A, 0, num_levels, offsets, NULL, rows, f, 0,
-                                           hypre_HandleComputeStream(hypre_handle())))
-   {
-      hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILUBJLS uncaptured triangular launch failed");
-   }
+   hypre_CSRMatrixILU0LevelSetTraverse(A, 0, num_levels, offsets, NULL, rows, f, 0,
+                                       hypre_HandleComputeStream(hypre_handle()));
+
    return hypre_error_flag;
 }
 
@@ -451,11 +446,9 @@ hypre_CSRMatrixILU0LevelSetUSolve(hypre_CSRMatrix  *A,
                                   HYPRE_Int        *rows,
                                   HYPRE_Complex    *f)
 {
-   if (hypre_CSRMatrixILU0LevelSetTraverse(A, 1, num_levels, offsets, NULL, rows, f, 0,
-                                           hypre_HandleComputeStream(hypre_handle())))
-   {
-      hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILUBJLS uncaptured triangular launch failed");
-   }
+   hypre_CSRMatrixILU0LevelSetTraverse(A, 1, num_levels, offsets, NULL, rows, f, 0,
+                                       hypre_HandleComputeStream(hypre_handle()));
+
    return hypre_error_flag;
 }
 
