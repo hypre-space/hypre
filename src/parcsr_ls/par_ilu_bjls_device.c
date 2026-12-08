@@ -7,7 +7,6 @@
 
 #include "_hypre_parcsr_ls.h"
 #include "_hypre_utilities.hpp"
-#include "par_ilu_device.h"
 
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
 
@@ -427,7 +426,7 @@ hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix  *A,
       }
 
       /* Check native launch status without synchronizing a capture in progress. */
-      if (hypre_ILUBJLSGraphError(hypre_DeviceGetLastError()))
+      if (hypre_DeviceReportError(hypre_DeviceGetLastError()))
       {
          return hypre_error_flag;
       }

@@ -1264,8 +1264,8 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
    {
       if (g->graph || g->graph_exec)
       {
-         if (hypre_ILUBJLSGraphError(hypre_ILUBJLSDeviceSynchronize()) ||
-             hypre_ILUBJLSCacheReset(cache)) { return hypre_error_flag; }
+         if (hypre_DeviceReportError(hypre_DeviceSynchronize()) ||
+             !hypre_DeviceGraphReset(g)) { return hypre_error_flag; }
       }
       /* Keep capture independent of legacy-stream operations in the application. */
       hypre_DeviceStream capture_stream;
@@ -1274,29 +1274,29 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
 #else
       auto status = hipStreamCreateWithFlags(&capture_stream, hipStreamNonBlocking);
 #endif
-      if (hypre_ILUBJLSGraphError(status))
+      if (hypre_DeviceReportError(status))
       {
          return hypre_error_flag;
       }
-      if (!hypre_ILUBJLSGraphError(hypre_DeviceGraphStreamBeginCapture(capture_stream)))
+      if (!hypre_DeviceReportError(hypre_DeviceGraphStreamBeginCapture(capture_stream)))
       {
          hypre_CSRMatrixILU0LevelSetTraverse(A, upper, num_levels, offsets, d_offsets,
                                              rows, rhs, HYPRE_MAX_NTHREADS_BLOCK, capture_stream);
          /* End every successful begin, even if a launch invalidated capture. */
-         hypre_ILUBJLSGraphError(hypre_DeviceGraphStreamEndCapture(capture_stream, &g->graph));
+         hypre_DeviceReportError(hypre_DeviceGraphStreamEndCapture(capture_stream, &g->graph));
       }
 #if defined(HYPRE_USING_CUDA)
       status = cudaStreamDestroy(capture_stream);
 #else
       status = hipStreamDestroy(capture_stream);
 #endif
-      hypre_ILUBJLSGraphError(status);
+      hypre_DeviceReportError(status);
       if (hypre_error_flag)
       {
          hypre_error_w_msg(HYPRE_ERROR_GENERIC, "BJLS triangular solve graph capture failed");
          return hypre_error_flag;
       }
-      if (hypre_ILUBJLSGraphError(hypre_DeviceGraphInstantiate(&g->graph_exec, g->graph)))
+      if (hypre_DeviceReportError(hypre_DeviceGraphInstantiate(&g->graph_exec, g->graph)))
       {
          return hypre_error_flag;
       }
@@ -1311,7 +1311,7 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
       cache->num_levels = num_levels;
       g->is_ready = 1;
    }
-   if (hypre_ILUBJLSGraphError(hypre_DeviceGraphLaunch(g->graph_exec, stream)))
+   if (hypre_DeviceReportError(hypre_DeviceGraphLaunch(g->graph_exec, stream)))
    {
       g->is_ready = 0;
    }

@@ -182,9 +182,9 @@ HYPRE_Int
 hypre_SyncDevice()
 {
 #if defined(HYPRE_USING_CUDA)
-   HYPRE_CUDA_CALL( cudaDeviceSynchronize() );
+   HYPRE_CUDA_CALL( hypre_DeviceSynchronize() );
 #elif defined(HYPRE_USING_HIP)
-   HYPRE_HIP_CALL( hipDeviceSynchronize() );
+   HYPRE_HIP_CALL( hypre_DeviceSynchronize() );
 #elif defined(HYPRE_USING_SYCL)
    try
    {

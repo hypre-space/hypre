@@ -737,11 +737,36 @@ typedef sycl::queue* hypre_DeviceStream;
  *      macros for wrapping cuda/hip/sycl calls for error reporting
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-/* Read and clear the native error status without synchronizing. */
+/* GetLastError reads and clears the native status without synchronizing. */
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
 #if defined(HYPRE_USING_CUDA)
-#define hypre_DeviceGetLastError() cudaGetLastError()
-#elif defined(HYPRE_USING_HIP)
-#define hypre_DeviceGetLastError() hipGetLastError()
+typedef cudaError_t hypre_DeviceStatus;
+#define hypre_DeviceSynchronize()          cudaDeviceSynchronize()
+#define hypre_DeviceGetLastError()         cudaGetLastError()
+#define hypre_DeviceGetErrorString(status) cudaGetErrorString(status)
+#else
+typedef hipError_t hypre_DeviceStatus;
+#define hypre_DeviceSynchronize()          hipDeviceSynchronize()
+#define hypre_DeviceGetLastError()         hipGetLastError()
+#define hypre_DeviceGetErrorString(status) hipGetErrorString(status)
+#endif
+
+/*--------------------------------------------------------------------------
+ * hypre_DeviceReportError
+ *
+ * Record a native error and return whether this device call failed.
+ *--------------------------------------------------------------------------*/
+
+static inline bool
+hypre_DeviceReportError(hypre_DeviceStatus status)
+{
+   if (status != 0)
+   {
+      hypre_error_w_msg(HYPRE_ERROR_GENERIC, hypre_DeviceGetErrorString(status));
+      return true;
+   }
+   return false;
+}
 #endif
 
 #if defined(HYPRE_USING_CUDA)
@@ -837,6 +862,36 @@ struct hypre_DeviceGraphData
 #define hypre_DeviceGraphExecDestroy(graph_exec) \
    hipGraphExecDestroy((graph_exec))
 #endif
+
+/*--------------------------------------------------------------------------
+ * hypre_DeviceGraphReset
+ *
+ * Release the handles after the caller waits for outstanding launches.
+ * Return true on success and clear each released handle so cleanup can retry.
+ *--------------------------------------------------------------------------*/
+
+static inline bool
+hypre_DeviceGraphReset(hypre_DeviceGraphData *data)
+{
+   data->is_ready = 0;
+   if (data->graph_exec)
+   {
+      if (hypre_DeviceReportError(hypre_DeviceGraphExecDestroy(data->graph_exec)))
+      {
+         return false;
+      }
+      data->graph_exec = NULL;
+   }
+   if (data->graph)
+   {
+      if (hypre_DeviceReportError(hypre_DeviceGraphDestroy(data->graph)))
+      {
+         return false;
+      }
+      data->graph = NULL;
+   }
+   return true;
+}
 
 #endif  /* HYPRE_USING_CUDA || HYPRE_USING_HIP */
 
