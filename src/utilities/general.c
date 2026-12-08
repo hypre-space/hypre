@@ -327,7 +327,7 @@ HYPRE_Int
 hypre_GetDeviceLastError(void)
 {
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-   HYPRE_DEVICE_CALL( hypre_DeviceGetLastError() );
+   hypre_DeviceGetLastError();
 
 #elif defined(HYPRE_USING_SYCL)
    try

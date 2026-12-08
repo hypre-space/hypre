@@ -1270,13 +1270,13 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
    {
       if (g->graph || g->graph_exec)
       {
-         if (hypre_DeviceReportError(hypre_DeviceSynchronize()) ||
+         if (hypre_DeviceReportError(hypre_DeviceSynchronizeRaw()) ||
              !hypre_DeviceGraphReset(g)) { return hypre_error_flag; }
       }
       /* Keep capture independent of legacy-stream operations in the application. */
       hypre_DeviceStream capture_stream;
       if (hypre_DeviceReportError(
-             hypre_DeviceStreamCreateWithFlags(&capture_stream, hypre_DeviceStreamNonBlocking)))
+             hypre_DeviceStreamCreateWithFlagsRaw(&capture_stream, hypre_DeviceStreamNonBlocking)))
       {
          return hypre_error_flag;
       }
@@ -1287,7 +1287,7 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
          /* End every successful begin, even if a launch invalidated capture. */
          hypre_DeviceReportError(hypre_DeviceGraphStreamEndCapture(capture_stream, &g->graph));
       }
-      hypre_DeviceReportError(hypre_DeviceStreamDestroy(capture_stream));
+      hypre_DeviceReportError(hypre_DeviceStreamDestroyRaw(capture_stream));
       if (hypre_error_flag)
       {
          hypre_error_w_msg(HYPRE_ERROR_GENERIC, "BJLS triangular solve graph capture failed");

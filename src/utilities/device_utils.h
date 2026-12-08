@@ -350,21 +350,27 @@ using hypre_DeviceItem = sycl::nd_item<3>;
  *       NOTE: IN HYPRE'S DEFAULT STREAM
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-/* unified device stream */
+/* Unified device streams. Raw calls return the native status for recovery. */
 #if defined(HYPRE_USING_CUDA)
 typedef cudaStream_t hypre_DeviceStream;
 #define hypre_DeviceStreamDefault     cudaStreamDefault
 #define hypre_DeviceStreamNonBlocking cudaStreamNonBlocking
-#define hypre_DeviceStreamCreateWithFlags(stream, flags) \
+#define hypre_DeviceStreamCreateWithFlagsRaw(stream, flags) \
    cudaStreamCreateWithFlags((stream), (flags))
-#define hypre_DeviceStreamDestroy(stream) cudaStreamDestroy((stream))
+#define hypre_DeviceStreamDestroyRaw(stream) cudaStreamDestroy((stream))
+#define hypre_DeviceStreamCreateWithFlags(stream, flags) \
+   HYPRE_CUDA_CALL(hypre_DeviceStreamCreateWithFlagsRaw(stream, flags))
+#define hypre_DeviceStreamDestroy(stream) HYPRE_CUDA_CALL(hypre_DeviceStreamDestroyRaw(stream))
 #elif defined(HYPRE_USING_HIP)
 typedef hipStream_t hypre_DeviceStream;
 #define hypre_DeviceStreamDefault     hipStreamDefault
 #define hypre_DeviceStreamNonBlocking hipStreamNonBlocking
-#define hypre_DeviceStreamCreateWithFlags(stream, flags) \
+#define hypre_DeviceStreamCreateWithFlagsRaw(stream, flags) \
    hipStreamCreateWithFlags((stream), (flags))
-#define hypre_DeviceStreamDestroy(stream) hipStreamDestroy((stream))
+#define hypre_DeviceStreamDestroyRaw(stream) hipStreamDestroy((stream))
+#define hypre_DeviceStreamCreateWithFlags(stream, flags) \
+   HYPRE_HIP_CALL(hypre_DeviceStreamCreateWithFlagsRaw(stream, flags))
+#define hypre_DeviceStreamDestroy(stream) HYPRE_HIP_CALL(hypre_DeviceStreamDestroyRaw(stream))
 #elif defined(HYPRE_USING_SYCL)
 typedef sycl::queue* hypre_DeviceStream;
 #endif
@@ -518,13 +524,17 @@ typedef sycl::queue* hypre_DeviceStream;
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
 #if defined(HYPRE_USING_CUDA)
 typedef cudaError_t hypre_DeviceStatus;
-#define hypre_DeviceSynchronize()          cudaDeviceSynchronize()
-#define hypre_DeviceGetLastError()         cudaGetLastError()
+#define hypre_DeviceSynchronizeRaw()       cudaDeviceSynchronize()
+#define hypre_DeviceGetLastErrorRaw()      cudaGetLastError()
+#define hypre_DeviceSynchronize()          HYPRE_CUDA_CALL(hypre_DeviceSynchronizeRaw())
+#define hypre_DeviceGetLastError()         HYPRE_CUDA_CALL(hypre_DeviceGetLastErrorRaw())
 #define hypre_DeviceGetErrorString(status) cudaGetErrorString(status)
 #else
 typedef hipError_t hypre_DeviceStatus;
-#define hypre_DeviceSynchronize()          hipDeviceSynchronize()
-#define hypre_DeviceGetLastError()         hipGetLastError()
+#define hypre_DeviceSynchronizeRaw()       hipDeviceSynchronize()
+#define hypre_DeviceGetLastErrorRaw()      hipGetLastError()
+#define hypre_DeviceSynchronize()          HYPRE_HIP_CALL(hypre_DeviceSynchronizeRaw())
+#define hypre_DeviceGetLastError()         HYPRE_HIP_CALL(hypre_DeviceGetLastErrorRaw())
 #define hypre_DeviceGetErrorString(status) hipGetErrorString(status)
 #endif
 
@@ -554,7 +564,6 @@ hypre_DeviceReportError(hypre_DeviceStatus status)
                    __FILE__, __LINE__);                                                      \
       hypre_assert(0);                                                                       \
    } } while(0)
-#define HYPRE_DEVICE_CALL(call) HYPRE_CUDA_CALL(call)
 
 #elif defined(HYPRE_USING_HIP)
 #define HYPRE_HIP_CALL(call) do {                                                            \
@@ -564,7 +573,6 @@ hypre_DeviceReportError(hypre_DeviceStatus status)
                    __FILE__, __LINE__);                                                      \
       hypre_assert(0);                                                                       \
    } } while(0)
-#define HYPRE_DEVICE_CALL(call) HYPRE_HIP_CALL(call)
 
 #elif defined(HYPRE_USING_SYCL)
 #define HYPRE_SYCL_CALL(call)                                                                \

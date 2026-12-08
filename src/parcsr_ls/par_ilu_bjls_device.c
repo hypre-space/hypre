@@ -426,7 +426,7 @@ hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix  *A,
       }
 
       /* Check native launch status without synchronizing a capture in progress. */
-      if (hypre_DeviceReportError(hypre_DeviceGetLastError()))
+      if (hypre_DeviceReportError(hypre_DeviceGetLastErrorRaw()))
       {
          return hypre_error_flag;
       }

@@ -162,7 +162,7 @@ hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
    if (ilu_data->combined_perm_d || ilu_data->ls_graph[0] || ilu_data->ls_graph[1])
    {
-      if (hypre_DeviceSynchronize() != 0)
+      if (hypre_DeviceSynchronizeRaw() != 0)
       {
          hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILUBJLS synchronization before cleanup failed");
          return 1;

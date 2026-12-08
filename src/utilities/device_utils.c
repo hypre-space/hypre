@@ -154,7 +154,7 @@ hypre_DeviceDataDestroy(hypre_DeviceData *data)
       if (data->streams[i])
       {
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-         HYPRE_DEVICE_CALL( hypre_DeviceStreamDestroy(data->streams[i]) );
+         hypre_DeviceStreamDestroy(data->streams[i]);
 #elif defined(HYPRE_USING_SYCL)
          delete data->streams[i];
          data->streams[i] = nullptr;
@@ -180,7 +180,7 @@ HYPRE_Int
 hypre_SyncDevice()
 {
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-   HYPRE_DEVICE_CALL( hypre_DeviceSynchronize() );
+   hypre_DeviceSynchronize();
 #elif defined(HYPRE_USING_SYCL)
    try
    {
@@ -434,7 +434,7 @@ hypre_DeviceDataStream(hypre_DeviceData *data, HYPRE_Int i)
    }
 
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-   HYPRE_DEVICE_CALL( hypre_DeviceStreamCreateWithFlags(&stream, hypre_DeviceStreamDefault) );
+   hypre_DeviceStreamCreateWithFlags(&stream, hypre_DeviceStreamDefault);
 #elif defined(HYPRE_USING_SYCL)
    /* Reserve the last stream as a debugging stream on the CPU */
    if (i == HYPRE_MAX_NUM_STREAMS - 1)
