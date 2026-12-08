@@ -438,10 +438,9 @@ hypre_DeviceDataStream(hypre_DeviceData *data, HYPRE_Int i)
    }
 
 #if defined(HYPRE_USING_CUDA)
-   //HYPRE_CUDA_CALL(cudaStreamCreateWithFlags(&stream,cudaStreamNonBlocking));
-   HYPRE_CUDA_CALL(cudaStreamCreateWithFlags(&stream, cudaStreamDefault));
+   HYPRE_CUDA_CALL( hypre_DeviceStreamCreateWithFlags(&stream, hypre_DeviceStreamDefault) );
 #elif defined(HYPRE_USING_HIP)
-   HYPRE_HIP_CALL(hipStreamCreateWithFlags(&stream, hipStreamDefault));
+   HYPRE_HIP_CALL( hypre_DeviceStreamCreateWithFlags(&stream, hypre_DeviceStreamDefault) );
 #elif defined(HYPRE_USING_SYCL)
    /* Reserve the last stream as a debugging stream on the CPU */
    if (i == HYPRE_MAX_NUM_STREAMS - 1)

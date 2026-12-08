@@ -1275,12 +1275,8 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
       }
       /* Keep capture independent of legacy-stream operations in the application. */
       hypre_DeviceStream capture_stream;
-#if defined(HYPRE_USING_CUDA)
-      auto status = cudaStreamCreateWithFlags(&capture_stream, cudaStreamNonBlocking);
-#else
-      auto status = hipStreamCreateWithFlags(&capture_stream, hipStreamNonBlocking);
-#endif
-      if (hypre_DeviceReportError(status))
+      if (hypre_DeviceReportError(
+             hypre_DeviceStreamCreateWithFlags(&capture_stream, hypre_DeviceStreamNonBlocking)))
       {
          return hypre_error_flag;
       }

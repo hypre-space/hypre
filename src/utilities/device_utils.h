@@ -353,9 +353,17 @@ using hypre_DeviceItem = sycl::nd_item<3>;
 /* unified device stream */
 #if defined(HYPRE_USING_CUDA)
 typedef cudaStream_t hypre_DeviceStream;
+#define hypre_DeviceStreamDefault     cudaStreamDefault
+#define hypre_DeviceStreamNonBlocking cudaStreamNonBlocking
+#define hypre_DeviceStreamCreateWithFlags(stream, flags) \
+   cudaStreamCreateWithFlags((stream), (flags))
 #define hypre_DeviceStreamDestroy(stream) cudaStreamDestroy((stream))
 #elif defined(HYPRE_USING_HIP)
 typedef hipStream_t hypre_DeviceStream;
+#define hypre_DeviceStreamDefault     hipStreamDefault
+#define hypre_DeviceStreamNonBlocking hipStreamNonBlocking
+#define hypre_DeviceStreamCreateWithFlags(stream, flags) \
+   hipStreamCreateWithFlags((stream), (flags))
 #define hypre_DeviceStreamDestroy(stream) hipStreamDestroy((stream))
 #elif defined(HYPRE_USING_SYCL)
 typedef sycl::queue* hypre_DeviceStream;
