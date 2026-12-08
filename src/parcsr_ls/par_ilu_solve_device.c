@@ -1285,12 +1285,7 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
          /* End every successful begin, even if a launch invalidated capture. */
          hypre_DeviceReportError(hypre_DeviceGraphStreamEndCapture(capture_stream, &g->graph));
       }
-#if defined(HYPRE_USING_CUDA)
-      status = cudaStreamDestroy(capture_stream);
-#else
-      status = hipStreamDestroy(capture_stream);
-#endif
-      hypre_DeviceReportError(status);
+      hypre_DeviceReportError(hypre_DeviceStreamDestroy(capture_stream));
       if (hypre_error_flag)
       {
          hypre_error_w_msg(HYPRE_ERROR_GENERIC, "BJLS triangular solve graph capture failed");

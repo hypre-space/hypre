@@ -154,9 +154,9 @@ hypre_DeviceDataDestroy(hypre_DeviceData *data)
       if (data->streams[i])
       {
 #if defined(HYPRE_USING_CUDA)
-         HYPRE_CUDA_CALL( cudaStreamDestroy(data->streams[i]) );
+         HYPRE_CUDA_CALL( hypre_DeviceStreamDestroy(data->streams[i]) );
 #elif defined(HYPRE_USING_HIP)
-         HYPRE_HIP_CALL( hipStreamDestroy(data->streams[i]) );
+         HYPRE_HIP_CALL( hypre_DeviceStreamDestroy(data->streams[i]) );
 #elif defined(HYPRE_USING_SYCL)
          delete data->streams[i];
          data->streams[i] = nullptr;
