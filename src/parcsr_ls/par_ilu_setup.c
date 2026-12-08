@@ -8,13 +8,13 @@
 #include "_hypre_parcsr_ls.h"
 #include "_hypre_utilities.hpp"
 
+#if defined(HYPRE_DEBUG) && (defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP))
 /*--------------------------------------------------------------------------
- * hypre_ILUSetup
+ * hypre_ILUBJLSValidateInput
+ *
+ * Check CSR bounds and column uniqueness before indexing the device permutation.
  *--------------------------------------------------------------------------*/
 
-#if defined(HYPRE_DEBUG) && (defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP))
-/* Bounds and uniqueness must be checked before any device permutation uses
- * column indices as addresses. A host copy is already required by scheduling. */
 static HYPRE_Int
 hypre_ILUBJLSValidateInput(hypre_CSRMatrix *A)
 {
@@ -105,6 +105,10 @@ hypre_ILUBJLSValidateInput(hypre_CSRMatrix *A)
    return bad;
 }
 #endif
+
+/*--------------------------------------------------------------------------
+ * hypre_ILUSetup
+ *--------------------------------------------------------------------------*/
 
 HYPRE_Int
 hypre_ILUSetup( void               *ilu_vdata,

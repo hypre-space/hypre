@@ -148,13 +148,13 @@ hypre_ILUCreate( void )
    return ilu_data;
 }
 
+#if defined(HYPRE_USING_GPU)
 /*--------------------------------------------------------------------------
- * hypre_ILUDestroy
+ * hypre_ILULevelSetCleanup
+ *
+ * Retire level schedules and cached graphs before freeing factors and vectors.
  *--------------------------------------------------------------------------*/
 
-#if defined(HYPRE_USING_GPU)
-/* Called before factors and scratch vectors are freed. Synchronization is paid
- * only at rebuild/destruction, never during steady-state application. */
 HYPRE_Int
 hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
 {
@@ -193,6 +193,10 @@ hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
    return 0;
 }
 #endif
+
+/*--------------------------------------------------------------------------
+ * hypre_ILUDestroy
+ *--------------------------------------------------------------------------*/
 
 HYPRE_Int
 hypre_ILUDestroy( void *data )

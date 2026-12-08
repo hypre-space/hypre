@@ -27,6 +27,12 @@ struct hypre_ILUBJLSGraphCache
    HYPRE_Int              num_levels;
 };
 
+/*--------------------------------------------------------------------------
+ * hypre_ILUBJLSDeviceSynchronize
+ *
+ * Wait for device work to finish before retiring graphs or factor data.
+ *--------------------------------------------------------------------------*/
+
 #if defined(HYPRE_USING_CUDA)
 static inline cudaError_t
 #else
@@ -41,7 +47,12 @@ hypre_ILUBJLSDeviceSynchronize(void)
 #endif
 }
 
-/* Report native errors through hypre, including release builds. */
+/*--------------------------------------------------------------------------
+ * hypre_ILUBJLSGraphError
+ *
+ * Report native launch and graph errors through hypre, including in release builds.
+ *--------------------------------------------------------------------------*/
+
 static inline HYPRE_Int
 #if defined(HYPRE_USING_CUDA)
 hypre_ILUBJLSGraphError(cudaError_t status)
@@ -65,8 +76,13 @@ hypre_ILUBJLSGraphError(hipError_t status)
    return 1;
 }
 
-/* The caller waits for outstanding launches before retiring either handle.
- * Clear each handle after successful destruction so cleanup can be retried. */
+/*--------------------------------------------------------------------------
+ * hypre_ILUBJLSCacheReset
+ *
+ * Retire graph handles after the caller waits for outstanding launches.
+ * Clear each handle after destruction so cleanup can be retried.
+ *--------------------------------------------------------------------------*/
+
 static inline HYPRE_Int
 hypre_ILUBJLSCacheReset(hypre_ILUBJLSGraphCache *cache)
 {

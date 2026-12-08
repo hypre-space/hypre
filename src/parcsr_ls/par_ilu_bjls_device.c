@@ -11,7 +11,12 @@
 
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
 
-/* One scalar row with ordered sparse updates and exact pivot checks. */
+/*--------------------------------------------------------------------------
+ * hypre_ILUBJLSFactorRow
+ *
+ * Factor one row using ordered sparse updates and check for invalid pivots.
+ *--------------------------------------------------------------------------*/
+
 static __device__ __forceinline__ void
 hypre_ILUBJLSFactorRow(HYPRE_Int       row,
                        HYPRE_Int      *A_i,
@@ -94,6 +99,12 @@ hypre_ILUBJLSFactorRow(HYPRE_Int       row,
    }
 }
 
+/*--------------------------------------------------------------------------
+ * hypreGPUKernel_CSRMatrixILU0LevelSetFactorize
+ *
+ * Factor one level with one thread per row.
+ *--------------------------------------------------------------------------*/
+
 __global__ void
 hypreGPUKernel_CSRMatrixILU0LevelSetFactorize(hypre_DeviceItem  &item,
                                               HYPRE_Int          level_set_size,
@@ -112,7 +123,12 @@ hypreGPUKernel_CSRMatrixILU0LevelSetFactorize(hypre_DeviceItem  &item,
    }
 }
 
-/* Synchronize the block between dependent levels in the batch. */
+/*--------------------------------------------------------------------------
+ * hypreGPUKernel_CSRMatrixILU0LevelSetFactorizeSingleBlock
+ *
+ * Factor a batch of levels and synchronize the block between levels.
+ *--------------------------------------------------------------------------*/
+
 __global__ void
 hypreGPUKernel_CSRMatrixILU0LevelSetFactorizeSingleBlock(hypre_DeviceItem  &item,
                                                          HYPRE_Int          num_levels,
@@ -138,9 +154,12 @@ hypreGPUKernel_CSRMatrixILU0LevelSetFactorizeSingleBlock(hypre_DeviceItem  &item
    }
 }
 
-/* Consecutive levels that fit in one block can share a kernel. Scalar
- * batches use the full legal block capacity and size the block to their
- * widest level. Block synchronization preserves the dependency order. */
+/*--------------------------------------------------------------------------
+ * hypre_ILUBJLSSingleBlockBatchEnd
+ *
+ * Find the end of a batch that fits in one block and report its widest level.
+ *--------------------------------------------------------------------------*/
+
 static HYPRE_Int
 hypre_ILUBJLSSingleBlockBatchEnd(HYPRE_Int *offsets,
                                  HYPRE_Int  first,
@@ -169,6 +188,8 @@ hypre_ILUBJLSSingleBlockBatchEnd(HYPRE_Int *offsets,
 
 /*--------------------------------------------------------------------------
  * hypre_CSRMatrixILU0LevelSetFactorization
+ *
+ * Compute the ILU(0) factors in place in lower level-set order.
  *--------------------------------------------------------------------------*/
 
 HYPRE_Int
@@ -256,7 +277,12 @@ hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
    return hypre_error_flag;
 }
 
-/* One thread solves each row, preserving the serial arithmetic order. */
+/*--------------------------------------------------------------------------
+ * hypre_ILUBJLSSolveRow
+ *
+ * Substitute one row in serial arithmetic order and update the RHS in place.
+ *--------------------------------------------------------------------------*/
+
 template <HYPRE_Int upper>
 __device__ __forceinline__ void
 hypre_ILUBJLSSolveRow(HYPRE_Int       row,
@@ -296,6 +322,8 @@ hypre_ILUBJLSSolveRow(HYPRE_Int       row,
 }
 
 /*--------------------------------------------------------------------------
+ * hypreGPUKernel_CSRMatrixILU0LevelSetSolve
+ *
  * GPU kernel for one triangular level-set substitution step.
  * Levels are supplied in dependency order for the selected direction.
  * Uses diagonal-first CSR format.
@@ -323,7 +351,12 @@ hypreGPUKernel_CSRMatrixILU0LevelSetSolve(hypre_DeviceItem  &item,
    }
 }
 
-/* Apply consecutive triangular levels with block synchronization. */
+/*--------------------------------------------------------------------------
+ * hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock
+ *
+ * Solve a batch of triangular levels and synchronize the block between levels.
+ *--------------------------------------------------------------------------*/
+
 template <HYPRE_Int upper>
 __global__ void __launch_bounds__(1024u)
 hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock(hypre_DeviceItem  &item,
@@ -351,6 +384,8 @@ hypreGPUKernel_CSRMatrixILU0LevelSetSolveSingleBlock(hypre_DeviceItem  &item,
 
 /*--------------------------------------------------------------------------
  * hypre_CSRMatrixILU0LevelSetTraverse
+ *
+ * Enqueue a triangular solve on the supplied stream for execution or capture.
  *--------------------------------------------------------------------------*/
 
 HYPRE_Int
@@ -420,6 +455,8 @@ hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix  *A,
 
 /*--------------------------------------------------------------------------
  * hypre_CSRMatrixILU0LevelSetLSolve
+ *
+ * Solve the unit lower-triangular system on the compute stream.
  *--------------------------------------------------------------------------*/
 
 HYPRE_Int
@@ -437,6 +474,8 @@ hypre_CSRMatrixILU0LevelSetLSolve(hypre_CSRMatrix  *A,
 
 /*--------------------------------------------------------------------------
  * hypre_CSRMatrixILU0LevelSetUSolve
+ *
+ * Solve the upper-triangular system on the compute stream.
  *--------------------------------------------------------------------------*/
 
 HYPRE_Int

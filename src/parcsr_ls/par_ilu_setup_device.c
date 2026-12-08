@@ -30,7 +30,12 @@ hypre_ILUSetupDeviceDestroyPermutations(hypre_IntArray *perm,
    hypre_IntArrayDestroy(h_rperm);
 }
 
-/* Build dependency levels from diagonal-first CSR with sorted off-diagonals. */
+/*--------------------------------------------------------------------------
+ * hypre_ILUBJLSComputeLevels
+ *
+ * Build lower and upper dependency levels from diagonal-first CSR.
+ *--------------------------------------------------------------------------*/
+
 static HYPRE_Int
 hypre_ILUBJLSComputeLevels(hypre_CSRMatrix  *A,
                            HYPRE_Int       **low_set_offsets_ptr,
@@ -142,9 +147,13 @@ hypre_ILUBJLSComputeLevels(hypre_CSRMatrix  *A,
    return hypre_error_flag;
 }
 
-/* Validate before constructing schedules or accessing device pivots. Stored
- * zeros participate in structural symmetry; duplicate columns are unsupported.
- * Off-diagonal entries are sorted, with the diagonal stored first. */
+/*--------------------------------------------------------------------------
+ * hypre_ILUBJLSCheckStructure
+ *
+ * Validate diagonal-first CSR with sorted, unique off-diagonals.
+ * Check structural symmetry using all stored entries, including zeros.
+ *--------------------------------------------------------------------------*/
+
 static HYPRE_Int
 hypre_ILUBJLSCheckStructure(hypre_CSRMatrix *A, HYPRE_Int *symmetric)
 {

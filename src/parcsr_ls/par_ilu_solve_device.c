@@ -1224,8 +1224,12 @@ hypre_ILUSolveRAPGMRESDevice(hypre_ParCSRMatrix   *A,
    return hypre_error_flag;
 }
 
-/* Capture multi-block level traversals once per set of factor/schedule/RHS
- * identities. The single-block path uses its direct synchronized kernel. */
+/*--------------------------------------------------------------------------
+ * hypre_ILUBJLSTriangularSolve
+ *
+ * Solve directly for single-block schedules or reuse a graph for wider schedules.
+ *--------------------------------------------------------------------------*/
+
 static HYPRE_Int
 hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
                              hypre_CSRMatrix *A, HYPRE_Int num_levels,
@@ -1318,9 +1322,13 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner, HYPRE_Int upper,
 }
 
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-/* Each correction has a unique destination because perm is a permutation.
- * Fuse the inverse permutation with the solution update to avoid writing and
- * rereading a temporary vector between scatter and axpy. */
+/*--------------------------------------------------------------------------
+ * hypreGPUKernel_ILUBJLSUpdate
+ *
+ * Apply the inverse permutation and add the correction in one pass.
+ * Each row has a unique destination.
+ *--------------------------------------------------------------------------*/
+
 __global__ void
 hypreGPUKernel_ILUBJLSUpdate(hypre_DeviceItem &item,
                              HYPRE_Int       num_rows,
@@ -1337,7 +1345,12 @@ hypreGPUKernel_ILUBJLSUpdate(hypre_DeviceItem &item,
 }
 #endif
 
-/* Apply a residual correction in factor-storage coordinates. */
+/*--------------------------------------------------------------------------
+ * hypre_ILUSolveLULevelSetDevice
+ *
+ * Apply one residual correction using the level-set ILU factors.
+ *--------------------------------------------------------------------------*/
+
 HYPRE_Int
 hypre_ILUSolveLULevelSetDevice(hypre_ParILUData *owner, hypre_ParCSRMatrix  *A,
                                hypre_CSRMatrix     *matLU_d,
