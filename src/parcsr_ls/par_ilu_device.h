@@ -12,24 +12,23 @@
 
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
 
-#if defined(HYPRE_MIXED_PRECISION)
-#define hypre_ILUBJLSGraphCache HYPRE_FIXEDPRECISION_FUNC(hypre_ILUBJLSGraphCache)
-#endif
-
 /* ILU retires these cached graphs before replacing schedules or factors. */
-struct hypre_ILUBJLSGraphCache
+template <typename T>
+struct hypre_ILUBJLSGraphCache_struct
 {
    hypre_DeviceGraphData  handler;
    hypre_DeviceStream     stream;
    const HYPRE_Int       *ia;
    const HYPRE_Int       *ja;
-   const HYPRE_Complex   *values;
+   const T               *values;
    const HYPRE_Int       *rows;
    const HYPRE_Int       *offsets;
    const HYPRE_Int       *device_offsets;
-   const HYPRE_Complex   *rhs;
+   const T               *rhs;
    HYPRE_Int              num_levels;
 };
+
+typedef hypre_ILUBJLSGraphCache_struct<HYPRE_Complex> hypre_ILUBJLSGraphCache;
 
 #define hypre_ILUBJLSGraphCacheHandler(cache)       ((cache) -> handler)
 #define hypre_ILUBJLSGraphCacheStream(cache)        ((cache) -> stream)
