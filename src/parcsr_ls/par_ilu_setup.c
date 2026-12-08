@@ -18,19 +18,25 @@
 static HYPRE_Int
 hypre_ILUBJLSValidateInput(hypre_CSRMatrix *A)
 {
-   HYPRE_Int n = hypre_CSRMatrixNumRows(A), nnz = hypre_CSRMatrixNumNonzeros(A);
-   HYPRE_MemoryLocation memory_location = hypre_CSRMatrixMemoryLocation(A);
+   HYPRE_Int            n                = hypre_CSRMatrixNumRows(A);
+   HYPRE_Int            nnz              = hypre_CSRMatrixNumNonzeros(A);
+   HYPRE_MemoryLocation memory_location  = hypre_CSRMatrixMemoryLocation(A);
+   HYPRE_Int           *ia;
+   HYPRE_Int           *ja;
+   HYPRE_Int           *columns          = NULL;
+   HYPRE_Int            columns_capacity = 0;
+   HYPRE_Int            bad;
+
    if (n < 0 || nnz < 0 || n != hypre_CSRMatrixNumCols(A) ||
        !hypre_CSRMatrixI(A) || (nnz && (!hypre_CSRMatrixJ(A) || !hypre_CSRMatrixData(A))))
    {
       hypre_error_w_msg(HYPRE_ERROR_GENERIC, "BJ-LS ILU0 requires square valid local CSR");
       return 1;
    }
-   /* Validation reads only row offsets and columns. Clone_v2(copy_data=0)
-    * also allocates and zeroes an unused nnz-sized numeric array, then zeroes
-    * the structure arrays that the following copies immediately overwrite. */
-   HYPRE_Int *ia = hypre_TAlloc(HYPRE_Int, (size_t) n + 1, HYPRE_MEMORY_HOST);
-   HYPRE_Int *ja = hypre_TAlloc(HYPRE_Int, nnz, HYPRE_MEMORY_HOST);
+
+   /* Copy only the CSR structure. */
+   ia = hypre_TAlloc(HYPRE_Int, (size_t) n + 1, HYPRE_MEMORY_HOST);
+   ja = hypre_TAlloc(HYPRE_Int, nnz, HYPRE_MEMORY_HOST);
    if (!ia || (nnz && !ja))
    {
       hypre_TFree(ia, HYPRE_MEMORY_HOST);
@@ -38,6 +44,7 @@ hypre_ILUBJLSValidateInput(hypre_CSRMatrix *A)
       hypre_error_w_msg(HYPRE_ERROR_MEMORY, "BJ-LS ILU0 input validation structure allocation failed");
       return 1;
    }
+
    hypre_TMemcpy(ia, hypre_CSRMatrixI(A), HYPRE_Int, (size_t) n + 1,
                  HYPRE_MEMORY_HOST, memory_location);
    if (nnz)
@@ -45,23 +52,21 @@ hypre_ILUBJLSValidateInput(hypre_CSRMatrix *A)
       hypre_TMemcpy(ja, hypre_CSRMatrixJ(A), HYPRE_Int, nnz,
                     HYPRE_MEMORY_HOST, memory_location);
    }
-   HYPRE_Int bad = ia[0] != 0 || ia[n] != nnz;
-   HYPRE_Int *columns = NULL;
-   HYPRE_Int columns_capacity = 0;
+
+   bad = ia[0] != 0 || ia[n] != nnz;
    for (HYPRE_Int row = 0; row < n && !bad; row++)
    {
       HYPRE_Int diag = 0, size;
       HYPRE_Int ordered = 1, previous = -1;
-      /* Bound both offsets before subtracting: a negative interior endpoint
-       * can otherwise overflow even after a valid positive row prefix. */
+
+      /* Bound row offsets before computing the width. */
       if (ia[row] < 0 || ia[row + 1] <= ia[row] || ia[row + 1] > nnz) { bad = 1; break; }
       size = ia[row + 1] - ia[row];
       for (HYPRE_Int p = ia[row]; p < ia[row + 1]; p++)
       {
          bad |= ja[p] < 0 || ja[p] >= n;
          diag += ja[p] == row;
-         /* Ignore the diagonal's position: both numeric column order and
-          * diagonal-first storage can have strictly ordered off-diagonals. */
+         /* Compare off-diagonal columns only. */
          if (ja[p] != row)
          {
             ordered &= ja[p] > previous;
@@ -69,12 +74,10 @@ hypre_ILUBJLSValidateInput(hypre_CSRMatrix *A)
          }
       }
       bad |= diag != 1;
-      /* Bounded, strictly increasing off-diagonals and one diagonal prove
-       * uniqueness without sorting. Retain the general unordered-row check. */
+
+      /* Sort a scratch copy only for unordered rows. */
       if (!bad && !ordered)
       {
-         /* Scratch is row-sized, even if only one row in a large sparse
-          * matrix is unordered. Reuse it until a wider unordered row appears. */
          if (size > columns_capacity)
          {
             hypre_TFree(columns, HYPRE_MEMORY_HOST);
@@ -91,6 +94,7 @@ hypre_ILUBJLSValidateInput(hypre_CSRMatrix *A)
          hypre_qsort0(columns, 0, size - 1);
          for (HYPRE_Int p = 1; p < size; p++) { bad |= columns[p - 1] == columns[p]; }
       }
+
       if (bad)
       {
          char msg[160];
@@ -99,9 +103,11 @@ hypre_ILUBJLSValidateInput(hypre_CSRMatrix *A)
          hypre_error_w_msg(HYPRE_ERROR_GENERIC, msg);
       }
    }
+
    hypre_TFree(columns, HYPRE_MEMORY_HOST);
    hypre_TFree(ia, HYPRE_MEMORY_HOST);
    hypre_TFree(ja, HYPRE_MEMORY_HOST);
+
    return bad;
 }
 #endif
@@ -153,6 +159,10 @@ hypre_ILUSetup( void               *ilu_vdata,
    hypre_Vector         *Utemp_lower         = NULL;
    hypre_Vector         *Adiag_diag          = NULL;
    hypre_Vector         *Sdiag_diag          = NULL;
+   HYPRE_ExecutionPolicy exec;
+   HYPRE_MemoryLocation  perm_memory_location;
+   HYPRE_Int             had_level_set_setup;
+   HYPRE_Int             cleanup_failed, any_cleanup_failed;
 #endif
 
    hypre_ParCSRMatrix   *matA                = hypre_ParILUDataMatA(ilu_data);
@@ -205,11 +215,11 @@ hypre_ILUSetup( void               *ilu_vdata,
    HYPRE_Int             recv_size;
    HYPRE_Int             num_procs, my_id;
 
-#if defined (HYPRE_USING_GPU)
-   HYPRE_Int had_level_set_setup = ilu_data->ls_cleanup_pending;
-   HYPRE_ExecutionPolicy exec = hypre_GetExecPolicy1(hypre_ParCSRMatrixMemoryLocation(A));
-   HYPRE_MemoryLocation perm_memory_location = matBLU_d ? hypre_CSRMatrixMemoryLocation(matBLU_d) :
-                                               (matL ? hypre_ParCSRMatrixMemoryLocation(matL) : memory_location);
+#if defined(HYPRE_USING_GPU)
+   had_level_set_setup = ilu_data->ls_cleanup_pending;
+   exec = hypre_GetExecPolicy1(hypre_ParCSRMatrixMemoryLocation(A));
+   perm_memory_location = (matBLU_d) ? hypre_CSRMatrixMemoryLocation(matBLU_d) :
+                          ((matL) ? hypre_ParCSRMatrixMemoryLocation(matL) : memory_location);
 
    /* TODO (VPM): Placeholder check to avoid -Wunused-variable warning. Remove this! */
    if (exec != HYPRE_EXEC_DEVICE && exec != HYPRE_EXEC_HOST)
@@ -220,15 +230,15 @@ hypre_ILUSetup( void               *ilu_vdata,
 #endif
 
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-   /* Ranks with a fresh solver still participate in the cleanup reduction. */
-   HYPRE_Int cleanup_failed = (had_level_set_setup) ? hypre_ILULevelSetCleanup(ilu_data) : 0;
-   HYPRE_Int any_cleanup_failed;
+   /* All ranks participate in the cleanup reduction. */
+   cleanup_failed = (had_level_set_setup) ? hypre_ILULevelSetCleanup(ilu_data) : 0;
    hypre_MPI_Allreduce(&cleanup_failed, &any_cleanup_failed, 1, HYPRE_MPI_INT, hypre_MPI_MAX, comm);
    if (any_cleanup_failed)
    {
       hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILU graph retirement failed on a rank; ownership retained");
       return hypre_error_flag;
    }
+
    ilu_data->ls_cleanup_pending = 0;
 #endif
 
@@ -657,10 +667,11 @@ hypre_ILUSetup( void               *ilu_vdata,
    if (ilu_type == 60)
    {
       HYPRE_Int failed = hypre_error_flag != 0, any_failed;
+
       hypre_MPI_Allreduce(&failed, &any_failed, 1, HYPRE_MPI_INT, hypre_MPI_MAX, comm);
       if (any_failed)
       {
-         HYPRE_Int cleanup_failed = hypre_ILULevelSetCleanup(ilu_data), any_cleanup_failed;
+         cleanup_failed = hypre_ILULevelSetCleanup(ilu_data);
          hypre_MPI_Allreduce(&cleanup_failed, &any_cleanup_failed, 1, HYPRE_MPI_INT, hypre_MPI_MAX, comm);
          if (any_cleanup_failed)
          {
@@ -668,6 +679,7 @@ hypre_ILUSetup( void               *ilu_vdata,
             HYPRE_ANNOTATE_FUNC_END;
             return hypre_error_flag;
          }
+
          ilu_data->ls_cleanup_pending = 0;
          hypre_CSRMatrixDestroy(matBLU_d); matBLU_d = NULL;
          hypre_CSRMatrixDestroy(matE_d); matE_d = NULL;

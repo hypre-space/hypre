@@ -168,9 +168,11 @@ hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
          return 1;
       }
    }
+
    for (HYPRE_Int upper = 0; upper < 2; upper++)
    {
-      auto cache = (hypre_ILUBJLSGraphCache *) ilu_data->ls_graph[upper];
+      hypre_ILUBJLSGraphCache *cache = (hypre_ILUBJLSGraphCache *) ilu_data->ls_graph[upper];
+
       if (cache)
       {
          if (!hypre_DeviceGraphReset(&hypre_ILUBJLSGraphCacheHandler(cache))) { return 1; }
@@ -181,6 +183,7 @@ hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
 #else
    if (ilu_data->combined_perm_d) { hypre_SyncDevice(); }
 #endif
+
    hypre_TFree(ilu_data->low_level_set_offsets, HYPRE_MEMORY_HOST);
    hypre_TFree(ilu_data->upp_level_set_offsets, HYPRE_MEMORY_HOST);
    hypre_TFree(ilu_data->d_low_level_set_offsets, HYPRE_MEMORY_DEVICE);
@@ -190,6 +193,7 @@ hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
    hypre_TFree(ilu_data->d_upp_level_set_rows, HYPRE_MEMORY_DEVICE);
    hypre_TFree(ilu_data->combined_perm_d, HYPRE_MEMORY_DEVICE);
    ilu_data->num_low_levels = ilu_data->num_upp_levels = 0;
+
    return 0;
 }
 #endif

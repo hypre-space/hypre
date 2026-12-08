@@ -47,33 +47,38 @@ hypre_ILUBJLSComputeLevels(hypre_CSRMatrix  *A,
                            HYPRE_Int        *max_level_set_size,
                            HYPRE_Int         symmetric)
 {
-   HYPRE_Int   num_rows = hypre_CSRMatrixNumRows(A);
-   HYPRE_Int  *A_i = hypre_CSRMatrixI(A), *A_j = hypre_CSRMatrixJ(A);
-   HYPRE_Int  *row_level = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_HOST);
+   HYPRE_Int  num_rows = hypre_CSRMatrixNumRows(A);
+   HYPRE_Int *A_i      = hypre_CSRMatrixI(A);
+   HYPRE_Int *A_j      = hypre_CSRMatrixJ(A);
+   HYPRE_Int *row_level;
+   HYPRE_Int *offsets;
+   HYPRE_Int *rows;
+   HYPRE_Int *positions;
 
+   row_level = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_HOST);
    *max_level_set_size = 0;
-   /* Reuse the row-level buffer after emitting each schedule. Traversal order
-    * initializes every dependency before it is read, so zeroing is unnecessary.
-    * Keep ascending row order within levels, as in the original schedules. */
+
+   /* Reuse the row-level buffer for both sweeps. */
    for (HYPRE_Int upper = 0; upper < 2; upper++)
    {
       HYPRE_Int num_levels = 1;
-      HYPRE_Int *offsets, *rows;
+
       if (symmetric && upper)
       {
-         /* Structural symmetry reverses every lower dependency into an upper
-          * dependency. Copy lower cohorts in reverse order, preserving stable
-          * row order without another histogram or row-level traversal. */
-         num_levels = *num_levels_low_ptr;
          HYPRE_Int *low_offsets = *low_set_offsets_ptr;
-         HYPRE_Int *low_rows = *low_level_sets_ptr;
+         HYPRE_Int *low_rows    = *low_level_sets_ptr;
+
+         /* Reverse the lower schedule by level. */
+         num_levels = *num_levels_low_ptr;
          offsets = hypre_TAlloc(HYPRE_Int, num_levels + 1, HYPRE_MEMORY_HOST);
          rows = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_HOST);
          offsets[0] = 0;
+
          for (HYPRE_Int level = 0; level < num_levels; level++)
          {
             HYPRE_Int low_level = num_levels - 1 - level;
-            HYPRE_Int width = low_offsets[low_level + 1] - low_offsets[low_level];
+            HYPRE_Int width     = low_offsets[low_level + 1] - low_offsets[low_level];
+
             offsets[level + 1] = offsets[level] + width;
             if (width > 0)
             {
@@ -81,14 +86,14 @@ hypre_ILUBJLSComputeLevels(hypre_CSRMatrix  *A,
                              HYPRE_Int, width, HYPRE_MEMORY_HOST, HYPRE_MEMORY_HOST);
             }
          }
-         /* The copied upper cohorts have the same maximum width as lower. */
       }
       else
       {
          for (HYPRE_Int step = 0; step < num_rows; step++)
          {
-            HYPRE_Int row = upper ? num_rows - 1 - step : step;
+            HYPRE_Int row   = (upper) ? num_rows - 1 - step : step;
             HYPRE_Int level = 0;
+
             if (upper)
             {
                for (HYPRE_Int j = A_i[row + 1] - 1; j >= A_i[row] && A_j[j] > row; j--)
@@ -107,26 +112,31 @@ hypre_ILUBJLSComputeLevels(hypre_CSRMatrix  *A,
             num_levels = hypre_max(num_levels, level + 1);
          }
 
-         HYPRE_Int *positions = hypre_CTAlloc(HYPRE_Int, num_levels, HYPRE_MEMORY_HOST);
+         positions = hypre_CTAlloc(HYPRE_Int, num_levels, HYPRE_MEMORY_HOST);
          offsets = hypre_TAlloc(HYPRE_Int, num_levels + 1, HYPRE_MEMORY_HOST);
          rows = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_HOST);
+
          for (HYPRE_Int row = 0; row < num_rows; row++)
          {
             positions[row_level[row]]++;
          }
+
+         /* Convert the histogram to row insertion offsets. */
          offsets[0] = 0;
          for (HYPRE_Int level = 0; level < num_levels; level++)
          {
             HYPRE_Int width = positions[level];
+
             offsets[level + 1] = offsets[level] + width;
             *max_level_set_size = hypre_max(*max_level_set_size, width);
-            /* The histogram is no longer needed; reuse it as insertion cursors. */
             positions[level] = offsets[level];
          }
+
          for (HYPRE_Int row = 0; row < num_rows; row++)
          {
             rows[positions[row_level[row]]++] = row;
          }
+
          hypre_TFree(positions, HYPRE_MEMORY_HOST);
       }
 
@@ -143,7 +153,9 @@ hypre_ILUBJLSComputeLevels(hypre_CSRMatrix  *A,
          *low_level_sets_ptr = rows;
       }
    }
+
    hypre_TFree(row_level, HYPRE_MEMORY_HOST);
+
    return hypre_error_flag;
 }
 
@@ -157,8 +169,11 @@ hypre_ILUBJLSComputeLevels(hypre_CSRMatrix  *A,
 static HYPRE_Int
 hypre_ILUBJLSCheckStructure(hypre_CSRMatrix *A, HYPRE_Int *symmetric)
 {
-   HYPRE_Int n = hypre_CSRMatrixNumRows(A), *ia = hypre_CSRMatrixI(A);
+   HYPRE_Int  n  = hypre_CSRMatrixNumRows(A);
+   HYPRE_Int *ia = hypre_CSRMatrixI(A);
    HYPRE_Int *ja = hypre_CSRMatrixJ(A);
+   HYPRE_Int *next_upper;
+
    *symmetric = 1;
    if (n != hypre_CSRMatrixNumCols(A) || ia[0] != 0 ||
        ia[n] != hypre_CSRMatrixNumNonzeros(A))
@@ -166,21 +181,26 @@ hypre_ILUBJLSCheckStructure(hypre_CSRMatrix *A, HYPRE_Int *symmetric)
       hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILU type 60 requires square valid local CSR");
       return hypre_error_flag;
    }
-   HYPRE_Int *next_upper = hypre_TAlloc(HYPRE_Int, n, HYPRE_MEMORY_HOST);
+
+   next_upper = hypre_TAlloc(HYPRE_Int, n, HYPRE_MEMORY_HOST);
+
    for (HYPRE_Int row = 0; row < n; row++)
    {
       if (ia[row] < 0 || ia[row] >= ia[row + 1] || ia[row + 1] > ia[n] || ja[ia[row]] != row)
       {
          char msg[128];
+
          hypre_sprintf(msg, "ILU type 60 missing diagonal or invalid CSR at factor row %d", row);
          hypre_error_w_msg(HYPRE_ERROR_GENERIC, msg);
          hypre_TFree(next_upper, HYPRE_MEMORY_HOST);
          return hypre_error_flag;
       }
+
       next_upper[row] = ia[row] + 1;
       for (HYPRE_Int p = ia[row] + 1; p < ia[row + 1]; p++)
       {
          HYPRE_Int col = ja[p];
+
          if (col < 0 || col >= n || col == row ||
              (p > ia[row] + 1 && ja[p - 1] >= col))
          {
@@ -189,17 +209,16 @@ hypre_ILUBJLSCheckStructure(hypre_CSRMatrix *A, HYPRE_Int *symmetric)
             hypre_TFree(next_upper, HYPRE_MEMORY_HOST);
             return hypre_error_flag;
          }
+
          if (col < row)
          {
-            /* Sorted off-diagonals put all lower entries before the upper
-             * suffix. Its cursor is ready when a later row visits this row. */
+            /* Skip lower entries to locate the upper suffix. */
             next_upper[row]++;
             if (*symmetric)
             {
-               /* Every lower neighbor is an earlier, fully validated row.
-                * Reverse upper edges arrive in ascending order, so validation
-                * and symmetry matching can share this single CSR traversal. */
+               /* Match the next upper entry in the earlier row. */
                HYPRE_Int reverse = next_upper[col];
+
                if (reverse == ia[col + 1] || ja[reverse] != row)
                {
                   *symmetric = 0;
@@ -212,15 +231,15 @@ hypre_ILUBJLSCheckStructure(hypre_CSRMatrix *A, HYPRE_Int *symmetric)
          }
       }
    }
-   /* Matched lower edges form an injection into the upper edges. Exhausting
-    * every upper cursor also rules out unmatched upper edges, without an
-    * additional CSR traversal or relying on equal edge counts. Continue all
-    * structural validation above even after discovering asymmetry. */
+
+   /* Check for unmatched upper entries. */
    for (HYPRE_Int row = 0; row < n && *symmetric; row++)
    {
       if (next_upper[row] != ia[row + 1]) { *symmetric = 0; }
    }
+
    hypre_TFree(next_upper, HYPRE_MEMORY_HOST);
+
    return 0;
 }
 
@@ -376,29 +395,34 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
       if (ilu_type == 60)
       {
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-         /*
-          * Level-set ILU0 factorization on permuted matrix.
-          * The factorized matrix is kept in hypre's diagonal-first CSR format
-          * and the level-set row arrays are stored in ilu_data for the solve phase.
-          */
+         hypre_CSRMatrix *A_diag_h;
+         hypre_CSRMatrix *A_diag_ls;
+         HYPRE_Int       *h_low_set_offsets = NULL;
+         HYPRE_Int       *h_low_level_sets  = NULL;
+         HYPRE_Int       *h_upp_set_offsets = NULL;
+         HYPRE_Int       *h_upp_level_sets  = NULL;
+         HYPRE_Int       *d_low_set_offsets;
+         HYPRE_Int       *d_upp_set_offsets;
+         HYPRE_Int       *d_low_level_set_rows;
+         HYPRE_Int       *d_upp_level_set_rows;
+         HYPRE_Int       *d_combined_perm;
+         HYPRE_Int       *d_ls_iperm        = NULL;
+         HYPRE_Int       *d_low_old         = NULL;
+         HYPRE_Int       *d_upp_old         = NULL;
+         HYPRE_Int        num_rows, nnz, symmetric;
+         HYPRE_Int        low_num_levels, upp_num_levels, max_level_set_size;
 
          HYPRE_ANNOTATE_REGION_BEGIN("ILUBJLSPrepareStructure");
-         /* Permute A_diag: A_diag = A_diag(perm, qperm) */
          hypre_CSRMatrixPermute(hypre_ParCSRMatrixDiag(A), perm_data, rqperm_data, &A_diag);
-
          hypre_CSRMatrixSortRow(A_diag);
-
-         /* Move diagonal to first position in each row (required by level-set kernels) */
          hypre_CSRMatrixMoveDiagFirstOrderedDevice(A_diag);
-
          HYPRE_ANNOTATE_REGION_END("ILUBJLSPrepareStructure");
+
+         /* Copy only the CSR structure for host scheduling. */
          HYPRE_ANNOTATE_REGION_BEGIN("ILUBJLSHostStructure");
-         /* Only the CSR structure is needed on the host. Clone_v2 would also
-          * allocate and zero an unused nnz-sized values array. */
-         HYPRE_Int num_rows = hypre_CSRMatrixNumRows(A_diag);
-         HYPRE_Int nnz = hypre_CSRMatrixNumNonzeros(A_diag);
-         hypre_CSRMatrix *A_diag_h = hypre_CSRMatrixCreate(num_rows,
-                                                           hypre_CSRMatrixNumCols(A_diag), nnz);
+         num_rows = hypre_CSRMatrixNumRows(A_diag);
+         nnz = hypre_CSRMatrixNumNonzeros(A_diag);
+         A_diag_h = hypre_CSRMatrixCreate(num_rows, hypre_CSRMatrixNumCols(A_diag), nnz);
          hypre_CSRMatrixMemoryLocation(A_diag_h) = HYPRE_MEMORY_HOST;
          hypre_CSRMatrixI(A_diag_h) = hypre_TAlloc(HYPRE_Int, num_rows + 1, HYPRE_MEMORY_HOST);
          hypre_CSRMatrixJ(A_diag_h) = hypre_TAlloc(HYPRE_Int, nnz, HYPRE_MEMORY_HOST);
@@ -408,7 +432,6 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
                        nnz, HYPRE_MEMORY_HOST, HYPRE_MEMORY_DEVICE);
          HYPRE_ANNOTATE_REGION_END("ILUBJLSHostStructure");
 
-         HYPRE_Int symmetric;
          if (hypre_ILUBJLSCheckStructure(A_diag_h, &symmetric))
          {
             hypre_CSRMatrixDestroy(A_diag_h);
@@ -416,13 +439,6 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
             hypre_ILUSetupDeviceDestroyPermutations(perm, qperm, rperm, rqperm, h_perm, h_rperm);
             return hypre_error_flag;
          }
-
-         /* Compute lower and upper level sets on the permuted sparsity structure */
-         HYPRE_Int *h_low_set_offsets = NULL;
-         HYPRE_Int *h_low_level_sets  = NULL;
-         HYPRE_Int *h_upp_set_offsets = NULL;
-         HYPRE_Int *h_upp_level_sets  = NULL;
-         HYPRE_Int  low_num_levels, upp_num_levels, max_level_set_size;
 
          HYPRE_ANNOTATE_REGION_BEGIN("ILUBJLSHostLevels");
          hypre_ILUBJLSComputeLevels(A_diag_h,
@@ -434,9 +450,8 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
          HYPRE_ANNOTATE_REGION_END("ILUBJLSHostLevels");
          hypre_CSRMatrixDestroy(A_diag_h);
 
-         /* Copy level-set row arrays to device */
-         HYPRE_Int *d_low_level_set_rows = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
-         HYPRE_Int *d_upp_level_set_rows = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
+         d_low_level_set_rows = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
+         d_upp_level_set_rows = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
 
          hypre_TMemcpy(d_low_level_set_rows, h_low_level_sets, HYPRE_Int, num_rows,
                        HYPRE_MEMORY_DEVICE, HYPRE_MEMORY_HOST);
@@ -446,12 +461,10 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
          hypre_TFree(h_low_level_sets, HYPRE_MEMORY_HOST);
          hypre_TFree(h_upp_level_sets, HYPRE_MEMORY_HOST);
 
-         HYPRE_Int *d_low_set_offsets = hypre_TAlloc(HYPRE_Int, low_num_levels + 1,
-                                                     HYPRE_MEMORY_DEVICE);
+         d_low_set_offsets = hypre_TAlloc(HYPRE_Int, low_num_levels + 1, HYPRE_MEMORY_DEVICE);
          hypre_TMemcpy(d_low_set_offsets, h_low_set_offsets, HYPRE_Int, low_num_levels + 1,
                        HYPRE_MEMORY_DEVICE, HYPRE_MEMORY_HOST);
 
-         /* Run level-set ILU0 factorization on the permuted device matrix */
          HYPRE_ANNOTATE_REGION_BEGIN("ILUBJLSFactorization");
          hypre_CSRMatrixILU0LevelSetFactorization(A_diag, low_num_levels,
                                                   h_low_set_offsets, d_low_set_offsets,
@@ -471,18 +484,15 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
          }
 
          HYPRE_ANNOTATE_REGION_BEGIN("ILUBJLSReorderFactor");
-         hypre_CSRMatrix *A_diag_ls = A_diag;
-         HYPRE_Int *d_combined_perm = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
-         HYPRE_Int *d_ls_iperm = NULL, *d_low_old = NULL, *d_upp_old = NULL;
-         /* Symmetric sparsity guarantees every upper dependency has a reverse
-          * lower edge. Lower-level ordering therefore preserves both triangular
-          * memberships, including stored zeros. Without that reverse edge a
-          * storage permutation can move a U entry below the numeric diagonal. */
+         A_diag_ls = A_diag;
+         d_combined_perm = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
+
+         /* Symmetry lets lower-level ordering preserve both triangles. */
          if (symmetric)
          {
-            /* Reorder the factor so rows belonging to the same lower level set are
-             * stored contiguously. The permutation is applied after factorization,
-             * so this changes only storage and vector indexing, not factor values. */
+            HYPRE_Int *d_upp_level_set_rows_ls;
+            HYPRE_Int *d_low_level_set_rows_ls;
+
             d_ls_iperm = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
             HYPRE_THRUST_CALL(scatter,
                               thrust::make_counting_iterator(0),
@@ -490,9 +500,8 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
                               d_low_level_set_rows,
                               d_ls_iperm);
 
-            /* Remap upper level-set rows into the reordered factor's index space. */
-            HYPRE_Int *d_upp_level_set_rows_ls = hypre_TAlloc(HYPRE_Int, num_rows,
-                                                              HYPRE_MEMORY_DEVICE);
+            /* Remap upper rows to the reordered factor. */
+            d_upp_level_set_rows_ls = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
             HYPRE_THRUST_CALL(gather,
                               d_upp_level_set_rows,
                               d_upp_level_set_rows + num_rows,
@@ -501,7 +510,7 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
             d_upp_old = d_upp_level_set_rows;
             d_upp_level_set_rows = d_upp_level_set_rows_ls;
 
-            /* Compose the original permutation with the level-set row permutation. */
+            /* Compose the input and level-set permutations. */
             if (perm_data)
             {
                HYPRE_THRUST_CALL(gather,
@@ -516,21 +525,18 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
                                  d_low_level_set_rows + num_rows, d_combined_perm);
             }
 
-            /* Apply the same row and inverse-column permutation to the factor.
-             * Sorting restores the ordering required by the triangular kernels. */
+            /* Reorder the factor and restore diagonal-first CSR. */
             A_diag_ls = NULL;
             hypre_CSRMatrixPermute(A_diag, d_low_level_set_rows, d_ls_iperm, &A_diag_ls);
             hypre_CSRMatrixSortRow(A_diag_ls);
             hypre_CSRMatrixMoveDiagFirstOrderedDevice(A_diag_ls);
 
-            /* Rows are now stored in lower level-set order. */
-            HYPRE_Int *d_low_level_set_rows_ls = hypre_TAlloc(HYPRE_Int, num_rows,
-                                                              HYPRE_MEMORY_DEVICE);
+            /* Lower levels now occupy contiguous rows. */
+            d_low_level_set_rows_ls = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
             HYPRE_THRUST_CALL(sequence, d_low_level_set_rows_ls,
                               d_low_level_set_rows_ls + num_rows, 0);
             d_low_old = d_low_level_set_rows;
             d_low_level_set_rows = d_low_level_set_rows_ls;
-
          }
          else
          {
@@ -546,15 +552,16 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
          }
 
          HYPRE_ANNOTATE_REGION_END("ILUBJLSReorderFactor");
-         HYPRE_Int *d_upp_set_offsets = hypre_TAlloc(HYPRE_Int, upp_num_levels + 1,
-                                                     HYPRE_MEMORY_DEVICE);
+
+         d_upp_set_offsets = hypre_TAlloc(HYPRE_Int, upp_num_levels + 1, HYPRE_MEMORY_DEVICE);
          hypre_TMemcpy(d_upp_set_offsets, h_upp_set_offsets, HYPRE_Int, upp_num_levels + 1,
                        HYPRE_MEMORY_DEVICE, HYPRE_MEMORY_HOST);
+
+         /* Store the solve schedules and permutation. */
          ilu_data->d_low_level_set_offsets = d_low_set_offsets;
          ilu_data->d_upp_level_set_offsets = d_upp_set_offsets;
-         ilu_data->ls_singleblock = max_level_set_size <= HYPRE_MAX_NTHREADS_BLOCK ?
+         ilu_data->ls_singleblock = (max_level_set_size <= HYPRE_MAX_NTHREADS_BLOCK) ?
                                     max_level_set_size : 0;
-         /* Store level-set data in ilu_data for the solve phase */
          hypre_ParILUDataNumLowLevels(ilu_data)       = low_num_levels;
          hypre_ParILUDataLowLevelSetOffsets(ilu_data) = h_low_set_offsets;
          hypre_ParILUDataDLowLevelSetRows(ilu_data)   = d_low_level_set_rows;
@@ -563,8 +570,7 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
          hypre_ParILUDataDUppLevelSetRows(ilu_data)   = d_upp_level_set_rows;
          hypre_ParILUDataCombinedPermD(ilu_data)      = d_combined_perm;
 
-         /* Type 60 has no Schur complement. Transfer factor ownership instead
-          * of allocating/copying the entire CSR again just to destroy it below. */
+         /* Transfer the whole factor when there is no Schur complement. */
          HYPRE_ANNOTATE_REGION_BEGIN("ILUBJLSStoreFactor");
          if (nLU == num_rows)
          {
@@ -578,9 +584,8 @@ hypre_ILUSetupDevice(hypre_ParILUData       *ilu_data,
          {
             hypre_ParILUExtractEBFC(A_diag_ls, nLU, BLUptr, &SLU, Eptr, Fptr);
          }
-         /* Thrust no-sync and HIP D2D copies may still reference the old row
-          * arrays, inverse permutation and factor storage. Pool deallocation
-          * does not wait for them. Synchronize once at the setup boundary. */
+
+         /* Wait for device work before freeing temporary storage. */
          hypre_ForceSyncComputeStream();
          hypre_TFree(d_ls_iperm, HYPRE_MEMORY_DEVICE);
          hypre_TFree(d_low_old, HYPRE_MEMORY_DEVICE);
