@@ -192,11 +192,11 @@ hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data,
 
    hypre_TFree(hypre_ParILUDataLowLevelSetOffsets(ilu_data), HYPRE_MEMORY_HOST);
    hypre_TFree(hypre_ParILUDataUppLevelSetOffsets(ilu_data), HYPRE_MEMORY_HOST);
-   hypre_TFree(hypre_ParILUDataDLowLevelSetOffsets(ilu_data), HYPRE_MEMORY_DEVICE);
-   hypre_TFree(hypre_ParILUDataDUppLevelSetOffsets(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_TFree(hypre_ParILUDataLowLevelSetOffsetsD(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_TFree(hypre_ParILUDataUppLevelSetOffsetsD(ilu_data), HYPRE_MEMORY_DEVICE);
    hypre_ParILUDataLevelSetSingleBlock(ilu_data) = 0;
-   hypre_TFree(hypre_ParILUDataDLowLevelSetRows(ilu_data), HYPRE_MEMORY_DEVICE);
-   hypre_TFree(hypre_ParILUDataDUppLevelSetRows(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_TFree(hypre_ParILUDataLowLevelSetRowsD(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_TFree(hypre_ParILUDataUppLevelSetRowsD(ilu_data), HYPRE_MEMORY_DEVICE);
    hypre_TFree(hypre_ParILUDataCombinedPermD(ilu_data), HYPRE_MEMORY_DEVICE);
    hypre_ParILUDataNumLowLevels(ilu_data) = hypre_ParILUDataNumUppLevels(ilu_data) = 0;
 

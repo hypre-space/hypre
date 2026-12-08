@@ -2248,13 +2248,13 @@ HYPRE_Int hypre_ILUSolveLULevelSetDevice(hypre_ParILUData    *owner,
                                          hypre_CSRMatrix     *matLU_d,
                                          hypre_ParVector     *f,
                                          hypre_ParVector     *u,
-                                         HYPRE_Int           *perm,
+                                         HYPRE_Int           *perm_d,
                                          HYPRE_Int            num_low_levels,
                                          HYPRE_Int           *low_set_offsets,
-                                         HYPRE_Int           *d_low_set_rows,
+                                         HYPRE_Int           *low_level_set_rows_d,
                                          HYPRE_Int            num_upp_levels,
                                          HYPRE_Int           *upp_set_offsets,
-                                         HYPRE_Int           *d_upp_set_rows,
+                                         HYPRE_Int           *upp_level_set_rows_d,
                                          hypre_ParVector     *ftemp,
                                          hypre_ParVector     *utemp);
 #endif
@@ -2262,27 +2262,27 @@ HYPRE_Int hypre_ILUSolveLULevelSetDevice(hypre_ParILUData    *owner,
 /* par_ilu_bjls_device.c */
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
 HYPRE_Int hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
-                                                   HYPRE_Int        num_levels,
-                                                   HYPRE_Int       *offsets,
-                                                   HYPRE_Int       *d_offsets,
-                                                   HYPRE_Int       *rows);
+                                                   HYPRE_Int        num_low_levels,
+                                                   HYPRE_Int       *low_set_offsets,
+                                                   HYPRE_Int       *low_level_set_offsets_d,
+                                                   HYPRE_Int       *low_level_set_rows_d);
 HYPRE_Int hypre_CSRMatrixILU0LevelSetLSolve(hypre_CSRMatrix  *A,
                                             HYPRE_Int         num_levels,
                                             HYPRE_Int        *offsets,
-                                            HYPRE_Int        *rows,
-                                            HYPRE_Complex    *f);
+                                            HYPRE_Int        *rows_d,
+                                            HYPRE_Complex    *f_d);
 HYPRE_Int hypre_CSRMatrixILU0LevelSetUSolve(hypre_CSRMatrix  *A,
                                             HYPRE_Int         num_levels,
                                             HYPRE_Int        *offsets,
-                                            HYPRE_Int        *rows,
-                                            HYPRE_Complex    *f);
+                                            HYPRE_Int        *rows_d,
+                                            HYPRE_Complex    *f_d);
 HYPRE_Int hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix  *A,
                                               HYPRE_Int         upper,
                                               HYPRE_Int         num_levels,
                                               HYPRE_Int        *offsets,
-                                              HYPRE_Int        *d_offsets,
-                                              HYPRE_Int        *rows,
-                                              HYPRE_Complex    *rhs,
+                                              HYPRE_Int        *offsets_d,
+                                              HYPRE_Int        *rows_d,
+                                              HYPRE_Complex    *rhs_d,
                                               HYPRE_Int         block_capacity,
                                               void             *stream_handle);
 #endif

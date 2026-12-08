@@ -193,40 +193,40 @@ HYPRE_Int
 hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
                                          HYPRE_Int        num_low_levels,
                                          HYPRE_Int       *low_set_offsets,
-                                         HYPRE_Int       *d_low_set_offsets,
-                                         HYPRE_Int       *d_low_level_set_rows)
+                                         HYPRE_Int       *low_level_set_offsets_d,
+                                         HYPRE_Int       *low_level_set_rows_d)
 {
    HYPRE_Int       num_rows    = hypre_CSRMatrixNumRows(A);
-   HYPRE_Int      *A_i         = hypre_CSRMatrixI(A);
-   HYPRE_Int      *A_j         = hypre_CSRMatrixJ(A);
-   HYPRE_Complex  *A_data      = hypre_CSRMatrixData(A);
+   HYPRE_Int      *A_i_d       = hypre_CSRMatrixI(A);
+   HYPRE_Int      *A_j_d       = hypre_CSRMatrixJ(A);
+   HYPRE_Complex  *A_data_d    = hypre_CSRMatrixData(A);
    dim3            bDim        = hypre_GetDefaultDeviceBlockDimension();
    dim3            gDim;
    HYPRE_Int       error_row   = num_rows;
-   HYPRE_Int      *d_error_row;
-   HYPRE_Int      *d_upper_starts;
+   HYPRE_Int      *error_row_d;
+   HYPRE_Int      *upper_starts_d;
    char            msg[128];
 
    HYPRE_ANNOTATE_FUNC_BEGIN;
 
    /* Seed the atomic minimum with a row index beyond the factor. */
-   d_error_row = hypre_TAlloc(HYPRE_Int, 1, HYPRE_MEMORY_DEVICE);
-   hypre_TMemcpy(d_error_row, &error_row, HYPRE_Int, 1, HYPRE_MEMORY_DEVICE, HYPRE_MEMORY_HOST);
+   error_row_d = hypre_TAlloc(HYPRE_Int, 1, HYPRE_MEMORY_DEVICE);
+   hypre_TMemcpy(error_row_d, &error_row, HYPRE_Int, 1, HYPRE_MEMORY_DEVICE, HYPRE_MEMORY_HOST);
 
-   d_upper_starts = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
+   upper_starts_d = hypre_TAlloc(HYPRE_Int, num_rows, HYPRE_MEMORY_DEVICE);
 
    if (num_rows)
    {
       /* Cache the start of each upper suffix in the sorted off-diagonal columns. */
       const auto row_begin = thrust::make_counting_iterator<HYPRE_Int>(0);
 
-      HYPRE_THRUST_CALL(transform, row_begin, row_begin + num_rows, d_upper_starts,
+      HYPRE_THRUST_CALL(transform, row_begin, row_begin + num_rows, upper_starts_d,
                         [ = ] __device__ (HYPRE_Int row)
       {
-         const HYPRE_Int *first = A_j + A_i[row] + 1;
-         const HYPRE_Int *last  = A_j + A_i[row + 1];
+         const HYPRE_Int *first = A_j_d + A_i_d[row] + 1;
+         const HYPRE_Int *last  = A_j_d + A_i_d[row + 1];
 
-         return (HYPRE_Int) (thrust::lower_bound(thrust::seq, first, last, row) - A_j);
+         return (HYPRE_Int) (thrust::lower_bound(thrust::seq, first, last, row) - A_j_d);
       });
    }
 
@@ -241,7 +241,7 @@ hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
          continue;
       }
 
-      if (d_low_set_offsets)
+      if (low_level_set_offsets_d)
       {
          HYPRE_Int width;
          HYPRE_Int end = hypre_ILUBJLSSingleBlockBatchEnd(low_set_offsets, lvl,
@@ -250,8 +250,9 @@ hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
          if (end > lvl + 1)
          {
             HYPRE_GPU_LAUNCH(hypreGPUKernel_CSRMatrixILU0LevelSetFactorizeSingleBlock,
-                             dim3(1), dim3(width), end - lvl, d_low_set_offsets + lvl,
-                             d_low_level_set_rows, A_i, A_j, A_data, d_upper_starts, d_error_row);
+                             dim3(1), dim3(width), end - lvl, low_level_set_offsets_d + lvl,
+                             low_level_set_rows_d, A_i_d, A_j_d, A_data_d,
+                             upper_starts_d, error_row_d);
             lvl = end - 1;
             continue;
          }
@@ -260,16 +261,16 @@ hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
       gDim = hypre_GetDefaultDeviceGridDimension(level_set_size, "thread", bDim);
 
       HYPRE_GPU_LAUNCH(hypreGPUKernel_CSRMatrixILU0LevelSetFactorize, gDim, bDim,
-                       level_set_size, d_low_level_set_rows + level_offset,
-                       A_i, A_j, A_data, d_upper_starts, d_error_row);
+                       level_set_size, low_level_set_rows_d + level_offset,
+                       A_i_d, A_j_d, A_data_d, upper_starts_d, error_row_d);
    }
 
-   hypre_TMemcpy(&error_row, d_error_row, HYPRE_Int, 1, HYPRE_MEMORY_HOST, HYPRE_MEMORY_DEVICE);
+   hypre_TMemcpy(&error_row, error_row_d, HYPRE_Int, 1, HYPRE_MEMORY_HOST, HYPRE_MEMORY_DEVICE);
 
    /* Wait for asynchronous kernels and copies before releasing pool allocations. */
    hypre_ForceSyncComputeStream();
-   hypre_TFree(d_upper_starts, HYPRE_MEMORY_DEVICE);
-   hypre_TFree(d_error_row, HYPRE_MEMORY_DEVICE);
+   hypre_TFree(upper_starts_d, HYPRE_MEMORY_DEVICE);
+   hypre_TFree(error_row_d, HYPRE_MEMORY_DEVICE);
 
    if (error_row < num_rows)
    {
@@ -395,9 +396,9 @@ hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix  *A,
                                     HYPRE_Int         upper,
                                     HYPRE_Int         num_levels,
                                     HYPRE_Int        *offsets,
-                                    HYPRE_Int        *d_offsets,
-                                    HYPRE_Int        *rows,
-                                    HYPRE_Complex    *f,
+                                    HYPRE_Int        *offsets_d,
+                                    HYPRE_Int        *rows_d,
+                                    HYPRE_Complex    *rhs_d,
                                     HYPRE_Int         block_capacity,
                                     void             *stream_handle)
 {
@@ -422,26 +423,26 @@ hypre_CSRMatrixILU0LevelSetTraverse(hypre_CSRMatrix  *A,
          continue;
       }
 
-      if (d_offsets)
+      if (offsets_d)
       {
          end = hypre_ILUBJLSSingleBlockBatchEnd(offsets, level, num_levels,
                                                 block_capacity, &width);
       }
 
       gDim = hypre_GetDefaultDeviceGridDimension(size, "thread", bDim);
-      if (d_offsets && (end > level + 1 ||
+      if (offsets_d && (end > level + 1 ||
                         (block_capacity == HYPRE_MAX_NTHREADS_BLOCK && size <= block_capacity)))
       {
          HYPRE_GPU_LAUNCH_ASYNC(solve_batch, dim3(1), dim3(width), 0, stream,
-                                end - level, d_offsets + level, rows, hypre_CSRMatrixI(A),
-                                hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
+                                end - level, offsets_d + level, rows_d, hypre_CSRMatrixI(A),
+                                hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), rhs_d);
          level = end - 1;
       }
       else
       {
          HYPRE_GPU_LAUNCH_ASYNC(solve_level, gDim, bDim, 0, stream,
-                                size, rows + offsets[level], hypre_CSRMatrixI(A),
-                                hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), f);
+                                size, rows_d + offsets[level], hypre_CSRMatrixI(A),
+                                hypre_CSRMatrixJ(A), hypre_CSRMatrixData(A), rhs_d);
       }
 
       /* Check native launch status without synchronizing a capture in progress. */
@@ -464,10 +465,10 @@ HYPRE_Int
 hypre_CSRMatrixILU0LevelSetLSolve(hypre_CSRMatrix  *A,
                                   HYPRE_Int         num_levels,
                                   HYPRE_Int        *offsets,
-                                  HYPRE_Int        *rows,
-                                  HYPRE_Complex    *f)
+                                  HYPRE_Int        *rows_d,
+                                  HYPRE_Complex    *f_d)
 {
-   hypre_CSRMatrixILU0LevelSetTraverse(A, 0, num_levels, offsets, NULL, rows, f, 0,
+   hypre_CSRMatrixILU0LevelSetTraverse(A, 0, num_levels, offsets, NULL, rows_d, f_d, 0,
                                        hypre_HandleComputeStream(hypre_handle()));
 
    return hypre_error_flag;
@@ -483,10 +484,10 @@ HYPRE_Int
 hypre_CSRMatrixILU0LevelSetUSolve(hypre_CSRMatrix  *A,
                                   HYPRE_Int         num_levels,
                                   HYPRE_Int        *offsets,
-                                  HYPRE_Int        *rows,
-                                  HYPRE_Complex    *f)
+                                  HYPRE_Int        *rows_d,
+                                  HYPRE_Complex    *f_d)
 {
-   hypre_CSRMatrixILU0LevelSetTraverse(A, 1, num_levels, offsets, NULL, rows, f, 0,
+   hypre_CSRMatrixILU0LevelSetTraverse(A, 1, num_levels, offsets, NULL, rows_d, f_d, 0,
                                        hypre_HandleComputeStream(hypre_handle()));
 
    return hypre_error_flag;

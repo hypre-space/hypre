@@ -346,9 +346,9 @@ hypre_ILUSetup( void               *ilu_vdata,
    hypre_ParILUDataADiagDiag(ilu_data)  = NULL;
    hypre_ParILUDataSDiagDiag(ilu_data)  = NULL;
    hypre_ParILUDataLowLevelSetOffsets(ilu_data) = NULL;
-   hypre_ParILUDataDLowLevelSetRows(ilu_data)   = NULL;
+   hypre_ParILUDataLowLevelSetRowsD(ilu_data)   = NULL;
    hypre_ParILUDataUppLevelSetOffsets(ilu_data) = NULL;
-   hypre_ParILUDataDUppLevelSetRows(ilu_data)   = NULL;
+   hypre_ParILUDataUppLevelSetRowsD(ilu_data)   = NULL;
 #endif
 
    /* Free previously allocated data, if any not destroyed */
