@@ -326,11 +326,8 @@ hypre_GetDeviceCount(hypre_int *device_count)
 HYPRE_Int
 hypre_GetDeviceLastError(void)
 {
-#if defined(HYPRE_USING_CUDA)
-   HYPRE_CUDA_CALL( hypre_DeviceGetLastError() );
-
-#elif defined(HYPRE_USING_HIP)
-   HYPRE_HIP_CALL( hypre_DeviceGetLastError() );
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+   HYPRE_DEVICE_CALL( hypre_DeviceGetLastError() );
 
 #elif defined(HYPRE_USING_SYCL)
    try

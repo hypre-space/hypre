@@ -787,6 +787,7 @@ hypre_DeviceReportError(hypre_DeviceStatus status)
                    __FILE__, __LINE__);                                                      \
       hypre_assert(0);                                                                       \
    } } while(0)
+#define HYPRE_DEVICE_CALL(call) HYPRE_CUDA_CALL(call)
 
 #elif defined(HYPRE_USING_HIP)
 #define HYPRE_HIP_CALL(call) do {                                                            \
@@ -796,6 +797,7 @@ hypre_DeviceReportError(hypre_DeviceStatus status)
                    __FILE__, __LINE__);                                                      \
       hypre_assert(0);                                                                       \
    } } while(0)
+#define HYPRE_DEVICE_CALL(call) HYPRE_HIP_CALL(call)
 
 #elif defined(HYPRE_USING_SYCL)
 #define HYPRE_SYCL_CALL(call)                                                                \
