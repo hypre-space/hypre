@@ -220,13 +220,13 @@ hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
       /* Cache the start of each upper suffix in the sorted off-diagonal columns. */
       const auto row_begin = thrust::make_counting_iterator<HYPRE_Int>(0);
 
-      HYPRE_THRUST_CALL(transform, row_begin, row_begin + num_rows, upper_starts_d,
+      HYPRE_THRUST_CALL(for_each, row_begin, row_begin + num_rows,
                         [ = ] __device__ (HYPRE_Int row)
       {
          const HYPRE_Int *first = A_j_d + A_i_d[row] + 1;
          const HYPRE_Int *last  = A_j_d + A_i_d[row + 1];
 
-         return (HYPRE_Int) (thrust::lower_bound(thrust::seq, first, last, row) - A_j_d);
+         upper_starts_d[row] = (HYPRE_Int) (thrust::lower_bound(thrust::seq, first, last, row) - A_j_d);
       });
    }
 

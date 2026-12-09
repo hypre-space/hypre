@@ -4021,7 +4021,7 @@ HYPRE_Int hypre_FSAISetupDevice( void *fsai_vdata, hypre_ParCSRMatrix *A,
 
 #if defined(HYPRE_USING_GPU)
 HYPRE_Int hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data,
-                                  HYPRE_Int       *cleanup_failed);
+                                   HYPRE_Int       *cleanup_failed);
 HYPRE_Int hypre_ILUSolveLULevelSetDevice(hypre_ParILUData    *owner,
                                          hypre_ParCSRMatrix  *A,
                                          hypre_CSRMatrix     *matLU_d,

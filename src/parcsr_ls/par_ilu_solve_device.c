@@ -1300,7 +1300,7 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner,
                                              rows_d, rhs_d, HYPRE_MAX_NTHREADS_BLOCK, capture_stream);
          /* End capture even after a launch failure. */
          hypre_DeviceReportError(hypre_DeviceGraphStreamEndCapture(capture_stream,
-                                                                  &hypre_DeviceGraphDataGraph(g)));
+                                                                   &hypre_DeviceGraphDataGraph(g)));
       }
       hypre_DeviceReportError(hypre_DeviceStreamDestroyRaw(capture_stream));
       if (hypre_error_flag)
@@ -1309,7 +1309,7 @@ hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner,
          return hypre_error_flag;
       }
       if (hypre_DeviceReportError(hypre_DeviceGraphInstantiate(&hypre_DeviceGraphDataGraphExec(g),
-                                                              hypre_DeviceGraphDataGraph(g))))
+                                                               hypre_DeviceGraphDataGraph(g))))
       {
          return hypre_error_flag;
       }
