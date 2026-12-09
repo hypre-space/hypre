@@ -583,39 +583,57 @@ using hypre_DeviceItem = sycl::nd_item<3>;
  *       NOTE: IN HYPRE'S DEFAULT STREAM
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-/* unified device stream */
+/* Unified device streams. Raw calls return the native status for recovery. */
 #if defined(HYPRE_USING_CUDA)
 typedef cudaStream_t hypre_DeviceStream;
+#define hypre_DeviceStreamDefault     cudaStreamDefault
+#define hypre_DeviceStreamNonBlocking cudaStreamNonBlocking
+#define hypre_DeviceStreamCreateWithFlagsRaw(stream, flags) \
+   cudaStreamCreateWithFlags((stream), (flags))
+#define hypre_DeviceStreamDestroyRaw(stream) cudaStreamDestroy((stream))
+#define hypre_DeviceStreamCreateWithFlags(stream, flags) \
+   HYPRE_CUDA_CALL(hypre_DeviceStreamCreateWithFlagsRaw(stream, flags))
+#define hypre_DeviceStreamDestroy(stream) HYPRE_CUDA_CALL(hypre_DeviceStreamDestroyRaw(stream))
 #elif defined(HYPRE_USING_HIP)
 typedef hipStream_t hypre_DeviceStream;
+#define hypre_DeviceStreamDefault     hipStreamDefault
+#define hypre_DeviceStreamNonBlocking hipStreamNonBlocking
+#define hypre_DeviceStreamCreateWithFlagsRaw(stream, flags) \
+   hipStreamCreateWithFlags((stream), (flags))
+#define hypre_DeviceStreamDestroyRaw(stream) hipStreamDestroy((stream))
+#define hypre_DeviceStreamCreateWithFlags(stream, flags) \
+   HYPRE_HIP_CALL(hypre_DeviceStreamCreateWithFlagsRaw(stream, flags))
+#define hypre_DeviceStreamDestroy(stream) HYPRE_HIP_CALL(hypre_DeviceStreamDestroyRaw(stream))
 #elif defined(HYPRE_USING_SYCL)
 typedef sycl::queue* hypre_DeviceStream;
 #endif
 
 #if defined(HYPRE_DEBUG)
-#define GPU_LAUNCH_SYNC { hypre_SyncComputeStream(); hypre_GetDeviceLastError(); }
+#define GPU_LAUNCH_SYNC { hypre_SyncComputeStream(); hypre_DeviceGetLastError(); }
 #else
 #define GPU_LAUNCH_SYNC
 #endif
 
 /* cuda/hip version */
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-#define HYPRE_GPU_LAUNCH2(kernel_name, gridsize, blocksize, shmem_size, ...)                                                        \
-{                                                                                                                                   \
-   if ( gridsize.x  == 0 || gridsize.y  == 0 || gridsize.z  == 0 ||                                                                 \
-        blocksize.x == 0 || blocksize.y == 0 || blocksize.z == 0 )                                                                  \
-   {                                                                                                                                \
-      /* printf("Warning %s %d: Zero CUDA grid/block (%d %d %d) (%d %d %d)\n",                                                      \
-                 __FILE__, __LINE__,                                                                                                \
-                 gridsize.x, gridsize.y, gridsize.z, blocksize.x, blocksize.y, blocksize.z); */                                     \
-   }                                                                                                                                \
-   else                                                                                                                             \
-   {                                                                                                                                \
-      hypre_DeviceItem item = NULL;                                                                                                 \
-      (kernel_name) <<< (gridsize), (blocksize), shmem_size, hypre_HandleComputeStream(hypre_handle()) >>> (item, __VA_ARGS__);     \
-      GPU_LAUNCH_SYNC;                                                                                                              \
-   }                                                                                                                                \
+#define HYPRE_GPU_LAUNCH_IMPL(kernel_name, gridsize, blocksize, shmem_size, stream, post_launch, ...) \
+{                                                                                                     \
+   if ((gridsize).x && (gridsize).y && (gridsize).z &&                                                \
+       (blocksize).x && (blocksize).y && (blocksize).z)                                               \
+   {                                                                                                  \
+      hypre_DeviceItem item = NULL;                                                                   \
+      (kernel_name) <<< (gridsize), (blocksize), (shmem_size), (stream) >>> (item, __VA_ARGS__);      \
+      post_launch;                                                                                    \
+   }                                                                                                  \
 }
+
+/* Explicit-stream launches skip Debug synchronization for graph capture. */
+#define HYPRE_GPU_LAUNCH_ASYNC(kernel_name, gridsize, blocksize, shmem_size, stream, ...) \
+   HYPRE_GPU_LAUNCH_IMPL(kernel_name, gridsize, blocksize, shmem_size, stream, (void) 0, __VA_ARGS__)
+
+#define HYPRE_GPU_LAUNCH2(kernel_name, gridsize, blocksize, shmem_size, ...) \
+   HYPRE_GPU_LAUNCH_IMPL(kernel_name, gridsize, blocksize, shmem_size, \
+                         hypre_HandleComputeStream(hypre_handle()), GPU_LAUNCH_SYNC, __VA_ARGS__)
 
 #define HYPRE_GPU_LAUNCH(kernel_name, gridsize, blocksize, ...) HYPRE_GPU_LAUNCH2(kernel_name, gridsize, blocksize, 0, __VA_ARGS__)
 #endif /* defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP) */
@@ -735,6 +753,40 @@ typedef sycl::queue* hypre_DeviceStream;
  *      macros for wrapping cuda/hip/sycl calls for error reporting
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+/* GetLastError reads and clears the native status without synchronizing. */
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+#if defined(HYPRE_USING_CUDA)
+typedef cudaError_t hypre_DeviceStatus;
+#define hypre_DeviceSynchronizeRaw()       cudaDeviceSynchronize()
+#define hypre_DeviceGetLastErrorRaw()      cudaGetLastError()
+#define hypre_DeviceSynchronize()          HYPRE_CUDA_CALL(hypre_DeviceSynchronizeRaw())
+#define hypre_DeviceGetErrorString(status) cudaGetErrorString(status)
+#else
+typedef hipError_t hypre_DeviceStatus;
+#define hypre_DeviceSynchronizeRaw()       hipDeviceSynchronize()
+#define hypre_DeviceGetLastErrorRaw()      hipGetLastError()
+#define hypre_DeviceSynchronize()          HYPRE_HIP_CALL(hypre_DeviceSynchronizeRaw())
+#define hypre_DeviceGetErrorString(status) hipGetErrorString(status)
+#endif
+
+/*--------------------------------------------------------------------------
+ * hypre_DeviceReportError
+ *
+ * Record a native error and return whether this device call failed.
+ *--------------------------------------------------------------------------*/
+
+static inline bool
+hypre_DeviceReportError(hypre_DeviceStatus status)
+{
+   if (status != 0)
+   {
+      hypre_error_w_msg(HYPRE_ERROR_GENERIC, hypre_DeviceGetErrorString(status));
+      return true;
+   }
+   return false;
+}
+#endif
+
 #if defined(HYPRE_USING_CUDA)
 #define HYPRE_CUDA_CALL(call) do {                                                           \
    cudaError_t err = call;                                                                   \
@@ -795,33 +847,75 @@ struct hypre_DeviceGraphData
    HYPRE_Int       is_ready; /* 0 = not yet captured, 1 = ready for graph launch */
 };
 
+#define hypre_DeviceGraphDataGraph(data)     ((data) -> graph)
+#define hypre_DeviceGraphDataGraphExec(data) ((data) -> graph_exec)
+#define hypre_DeviceGraphDataIsReady(data)   ((data) -> is_ready)
+
+/* Return native status so callers can unwind a failed stream capture. */
 #if defined(HYPRE_USING_CUDA)
 #define hypre_DeviceGraphStreamBeginCapture(stream) \
-   HYPRE_CUDA_CALL( cudaStreamBeginCapture((stream), cudaStreamCaptureModeThreadLocal) )
+   cudaStreamBeginCapture((stream), cudaStreamCaptureModeThreadLocal)
 #define hypre_DeviceGraphStreamEndCapture(stream, graph) \
-   HYPRE_CUDA_CALL( cudaStreamEndCapture((stream), (graph)) )
+   cudaStreamEndCapture((stream), (graph))
+#if CUDART_VERSION >= 12000
 #define hypre_DeviceGraphInstantiate(graph_exec, graph) \
-   HYPRE_CUDA_CALL( cudaGraphInstantiate((graph_exec), (graph), 0) )
+   cudaGraphInstantiate((graph_exec), (graph), 0)
+#else
+#define hypre_DeviceGraphInstantiate(graph_exec, graph) \
+   cudaGraphInstantiate((graph_exec), (graph), NULL, NULL, 0)
+#endif
 #define hypre_DeviceGraphLaunch(graph_exec, stream) \
-   HYPRE_CUDA_CALL( cudaGraphLaunch((graph_exec), (stream)) )
+   cudaGraphLaunch((graph_exec), (stream))
 #define hypre_DeviceGraphDestroy(graph) \
-   HYPRE_CUDA_CALL( cudaGraphDestroy(graph) )
+   cudaGraphDestroy((graph))
 #define hypre_DeviceGraphExecDestroy(graph_exec) \
-   HYPRE_CUDA_CALL( cudaGraphExecDestroy(graph_exec) )
+   cudaGraphExecDestroy((graph_exec))
 #else  /* HIP */
 #define hypre_DeviceGraphStreamBeginCapture(stream) \
-   HYPRE_HIP_CALL( hipStreamBeginCapture((stream), hipStreamCaptureModeThreadLocal) )
+   hipStreamBeginCapture((stream), hipStreamCaptureModeThreadLocal)
 #define hypre_DeviceGraphStreamEndCapture(stream, graph) \
-   HYPRE_HIP_CALL( hipStreamEndCapture((stream), (graph)) )
+   hipStreamEndCapture((stream), (graph))
 #define hypre_DeviceGraphInstantiate(graph_exec, graph) \
-   HYPRE_HIP_CALL( hipGraphInstantiate((graph_exec), (graph), NULL, NULL, 0) )
+   hipGraphInstantiate((graph_exec), (graph), NULL, NULL, 0)
 #define hypre_DeviceGraphLaunch(graph_exec, stream) \
-   HYPRE_HIP_CALL( hipGraphLaunch((graph_exec), (stream)) )
+   hipGraphLaunch((graph_exec), (stream))
 #define hypre_DeviceGraphDestroy(graph) \
-   HYPRE_HIP_CALL( hipGraphDestroy(graph) )
+   hipGraphDestroy((graph))
 #define hypre_DeviceGraphExecDestroy(graph_exec) \
-   HYPRE_HIP_CALL( hipGraphExecDestroy(graph_exec) )
-#endif  /* CUDA vs HIP */
+   hipGraphExecDestroy((graph_exec))
+#endif
+
+/*--------------------------------------------------------------------------
+ * hypre_DeviceGraphReset
+ *
+ * Release the handles after the caller waits for outstanding launches.
+ * Return true on success and clear each released handle so cleanup can retry.
+ *--------------------------------------------------------------------------*/
+
+static inline bool
+hypre_DeviceGraphReset(hypre_DeviceGraphData *data)
+{
+   hypre_DeviceGraphDataIsReady(data) = 0;
+   if (hypre_DeviceGraphDataGraphExec(data))
+   {
+      if (hypre_DeviceReportError(
+             hypre_DeviceGraphExecDestroy(hypre_DeviceGraphDataGraphExec(data))))
+      {
+         return false;
+      }
+      hypre_DeviceGraphDataGraphExec(data) = NULL;
+   }
+
+   if (hypre_DeviceGraphDataGraph(data))
+   {
+      if (hypre_DeviceReportError(hypre_DeviceGraphDestroy(hypre_DeviceGraphDataGraph(data))))
+      {
+         return false;
+      }
+      hypre_DeviceGraphDataGraph(data) = NULL;
+   }
+   return true;
+}
 
 #endif  /* HYPRE_USING_CUDA || HYPRE_USING_HIP */
 

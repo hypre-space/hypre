@@ -147,6 +147,12 @@ parallel. Type 60 is supported on CUDA and HIP devices, and not CPU or SYCL.
 The preconditioners requires a system with a diagonal entry on each row. RCM
 reordering is also supported.
 
+On CUDA and HIP, consecutive dependency levels that each fit in one thread
+block can share a kernel launch. For a structurally symmetric local matrix,
+setup stores factor rows in lower-level order and visits those levels in
+reverse for the upper solve. On wider schedules, repeated triangular solves
+can replay a GPU graph on the compute stream.
+
 .. _ilu-amg-smoother:
 
 ILU as Smoother for BoomerAMG

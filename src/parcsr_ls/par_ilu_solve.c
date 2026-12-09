@@ -49,7 +49,8 @@ hypre_ILUSolve( void               *ilu_vdata,
    if (ilu_type == 60)
    {
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
-      if (!ilu_data->ls_ready || ilu_data->ls_device != hypre_HandleDevice(hypre_handle()) ||
+      if (!hypre_ParILUDataLevelSetReady(ilu_data) ||
+          hypre_ParILUDataLevelSetDevice(ilu_data) != hypre_HandleDevice(hypre_handle()) ||
           hypre_ParILUDataLfil(ilu_data) != 0 || !hypre_ParILUDataTriSolve(ilu_data) ||
           hypre_ParILUDataIterativeSetupType(ilu_data))
 #endif
@@ -63,10 +64,10 @@ hypre_ILUSolve( void               *ilu_vdata,
    if (ilu_type == 60)
    {
       void *stream = (void *) hypre_HandleComputeStream(hypre_handle());
-      if (ilu_data->ls_last_stream != stream)
+      if (hypre_ParILUDataLevelSetLastStream(ilu_data) != stream)
       {
          hypre_SyncDevice();
-         ilu_data->ls_last_stream = stream;
+         hypre_ParILUDataLevelSetLastStream(ilu_data) = stream;
       }
    }
 #endif
@@ -84,13 +85,13 @@ hypre_ILUSolve( void               *ilu_vdata,
    HYPRE_Int             test_opt           = hypre_ParILUDataTestOption(ilu_data);
 
    /* Level-set data for ilu_type == 60 */
-   HYPRE_Int             num_low_levels     = hypre_ParILUDataNumLowLevels(ilu_data);
-   HYPRE_Int            *low_set_offsets    = hypre_ParILUDataLowLevelSetOffsets(ilu_data);
-   HYPRE_Int            *d_low_set_rows     = hypre_ParILUDataDLowLevelSetRows(ilu_data);
-   HYPRE_Int             num_upp_levels     = hypre_ParILUDataNumUppLevels(ilu_data);
-   HYPRE_Int            *upp_set_offsets    = hypre_ParILUDataUppLevelSetOffsets(ilu_data);
-   HYPRE_Int            *d_upp_set_rows     = hypre_ParILUDataDUppLevelSetRows(ilu_data);
-   HYPRE_Int            *combined_perm      = hypre_ParILUDataCombinedPermD(ilu_data);
+   HYPRE_Int             num_low_levels       = hypre_ParILUDataNumLowLevels(ilu_data);
+   HYPRE_Int            *low_set_offsets      = hypre_ParILUDataLowLevelSetOffsets(ilu_data);
+   HYPRE_Int            *low_level_set_rows_d = hypre_ParILUDataLowLevelSetRowsD(ilu_data);
+   HYPRE_Int             num_upp_levels       = hypre_ParILUDataNumUppLevels(ilu_data);
+   HYPRE_Int            *upp_set_offsets      = hypre_ParILUDataUppLevelSetOffsets(ilu_data);
+   HYPRE_Int            *upp_level_set_rows_d = hypre_ParILUDataUppLevelSetRowsD(ilu_data);
+   HYPRE_Int            *combined_perm_d      = hypre_ParILUDataCombinedPermD(ilu_data);
 #endif
 
    /* Solver settings */
@@ -284,9 +285,10 @@ hypre_ILUSolve( void               *ilu_vdata,
             if (exec == HYPRE_EXEC_DEVICE)
             {
                /* Level-set based LU solve for ilu_type 60 */
-               hypre_ILUSolveLULevelSetDevice(matA, matBLU_d, F_array, U_array, combined_perm,
-                                              num_low_levels, low_set_offsets, d_low_set_rows,
-                                              num_upp_levels, upp_set_offsets, d_upp_set_rows,
+               hypre_ILUSolveLULevelSetDevice(ilu_data, matA, matBLU_d,
+                                              F_array, U_array, combined_perm_d,
+                                              num_low_levels, low_set_offsets, low_level_set_rows_d,
+                                              num_upp_levels, upp_set_offsets, upp_level_set_rows_d,
                                               Utemp, Ftemp);
             }
             else

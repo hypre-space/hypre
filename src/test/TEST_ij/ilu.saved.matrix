@@ -114,3 +114,6 @@ Final GMRES Relative Residual Norm = 6.284591e-09
 hypre_ILU Iterations = 85
 Final Relative Residual Norm = 9.266244e-09
 
+# Output file: ilu.out.329
+GMRES Iterations = 52
+Final GMRES Relative Residual Norm = 5.995531e-09

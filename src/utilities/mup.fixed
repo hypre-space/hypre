@@ -27,6 +27,7 @@ hypre_CreateDir
 hypre_CreateNextDirOfSequence
 hypre_DataExchangeList
 hypre_DestroyBinaryTree
+hypre_DeviceGetLastError
 hypre_DoubleQuickSplit
 hypre_EndTiming_fcn
 hypre_FinalizeAllTimings_fcn
@@ -36,7 +37,6 @@ hypre_Free
 hypre_GetDevice
 hypre_GetDeviceCount
 hypre_GetDeviceGSMethod
-hypre_GetDeviceLastError
 hypre_GetDeviceMaxShmemSize
 hypre_GetExecPolicy1
 hypre_GetExecPolicy2

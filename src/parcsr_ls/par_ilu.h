@@ -86,22 +86,25 @@ typedef struct hypre_ParILUData_struct
    hypre_Vector         *Adiag_diag;
    hypre_Vector         *Sdiag_diag;
 
+   /* ILU type 60 (BJ-LS) */
+   HYPRE_Int             num_low_levels;
+   HYPRE_Int            *low_level_set_offsets;   /* host offsets */
+   HYPRE_Int            *low_level_set_offsets_d;
+   HYPRE_Int            *low_level_set_rows_d;
+   HYPRE_Int             num_upp_levels;
+   HYPRE_Int            *upp_level_set_offsets;   /* host offsets */
+   HYPRE_Int            *upp_level_set_offsets_d;
+   HYPRE_Int            *upp_level_set_rows_d;
+   HYPRE_Int            *combined_perm_d;         /* factor rows to original rows */
+   HYPRE_Int             ls_singleblock;          /* max level width, or 0 for wide schedules */
+
    void                 *ls_last_stream;
    HYPRE_Int             ls_device;
-   HYPRE_Int             ls_ready; /* complete successful type-60 setup */
-
-   /* Level-set data for ilu_type 60 triangular solves */
-   HYPRE_Int             num_low_levels;           /* number of lower triangular level sets */
-   HYPRE_Int            *low_level_set_offsets;    /* host array, length num_low_levels+1 */
-   HYPRE_Int            *d_low_level_set_rows;     /* device array, length n */
-   HYPRE_Int             num_upp_levels;           /* number of upper triangular level sets */
-   HYPRE_Int            *upp_level_set_offsets;    /* host array, length num_upp_levels+1 */
-   HYPRE_Int            *d_upp_level_set_rows;     /* device array, length n */
-
-   /* Initial factorization permutation for solve gather/scatter.
-    * combined_perm_d[i] maps factor coordinates to original coordinates. */
-   HYPRE_Int            *combined_perm_d;          /* device array, length n */
-
+   HYPRE_Int             ls_cleanup_pending; /* set collectively when type-60 device setup starts */
+   HYPRE_Int             ls_ready;           /* setup completed successfully */
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+   void                 *ls_graph[2];        /* private hypre_ILUBJLSGraphCache, L then U */
+#endif
 #endif
 
    /* data structure sor solving Schur System */
@@ -169,14 +172,24 @@ typedef struct hypre_ParILUData_struct
 #define hypre_ParILUDataUTempLower(ilu_data)                   ((ilu_data) -> Utemp_lower)
 #define hypre_ParILUDataADiagDiag(ilu_data)                    ((ilu_data) -> Adiag_diag)
 #define hypre_ParILUDataSDiagDiag(ilu_data)                    ((ilu_data) -> Sdiag_diag)
+
 #define hypre_ParILUDataNumLowLevels(ilu_data)                 ((ilu_data) -> num_low_levels)
 #define hypre_ParILUDataLowLevelSetOffsets(ilu_data)           ((ilu_data) -> low_level_set_offsets)
-#define hypre_ParILUDataDLowLevelSetRows(ilu_data)             ((ilu_data) -> d_low_level_set_rows)
+#define hypre_ParILUDataLowLevelSetOffsetsD(ilu_data)          ((ilu_data) -> low_level_set_offsets_d)
+#define hypre_ParILUDataLowLevelSetRowsD(ilu_data)             ((ilu_data) -> low_level_set_rows_d)
 #define hypre_ParILUDataNumUppLevels(ilu_data)                 ((ilu_data) -> num_upp_levels)
 #define hypre_ParILUDataUppLevelSetOffsets(ilu_data)           ((ilu_data) -> upp_level_set_offsets)
-#define hypre_ParILUDataDUppLevelSetRows(ilu_data)             ((ilu_data) -> d_upp_level_set_rows)
+#define hypre_ParILUDataUppLevelSetOffsetsD(ilu_data)          ((ilu_data) -> upp_level_set_offsets_d)
+#define hypre_ParILUDataUppLevelSetRowsD(ilu_data)             ((ilu_data) -> upp_level_set_rows_d)
 #define hypre_ParILUDataCombinedPermD(ilu_data)                ((ilu_data) -> combined_perm_d)
-
+#define hypre_ParILUDataLevelSetSingleBlock(ilu_data)          ((ilu_data) -> ls_singleblock)
+#define hypre_ParILUDataLevelSetLastStream(ilu_data)           ((ilu_data) -> ls_last_stream)
+#define hypre_ParILUDataLevelSetDevice(ilu_data)               ((ilu_data) -> ls_device)
+#define hypre_ParILUDataLevelSetCleanupPending(ilu_data)       ((ilu_data) -> ls_cleanup_pending)
+#define hypre_ParILUDataLevelSetReady(ilu_data)                ((ilu_data) -> ls_ready)
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+#define hypre_ParILUDataLevelSetGraph(ilu_data, upper)         ((ilu_data) -> ls_graph[(upper)])
+#endif
 #endif
 
 #define hypre_ParILUDataGlobalSolver(ilu_data)                 ((ilu_data) -> global_solver)

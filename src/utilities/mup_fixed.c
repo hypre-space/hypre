@@ -249,6 +249,14 @@ hypre_DestroyBinaryTree( hypre_BinaryTree *tree )
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
+hypre_DeviceGetLastError( void )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_DeviceGetLastError)( );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
 hypre_DoubleQuickSplit( HYPRE_Real *values, HYPRE_Int *indices, HYPRE_Int list_length, HYPRE_Int NumberKept )
 {
    return HYPRE_CURRENTPRECISION_FUNC(hypre_DoubleQuickSplit)( values, indices, list_length, NumberKept );
@@ -316,14 +324,6 @@ HYPRE_Int
 hypre_GetDeviceGSMethod( void )
 {
    return HYPRE_CURRENTPRECISION_FUNC(hypre_GetDeviceGSMethod)( );
-}
-
-/*--------------------------------------------------------------------------*/
-
-HYPRE_Int
-hypre_GetDeviceLastError( void )
-{
-   return HYPRE_CURRENTPRECISION_FUNC(hypre_GetDeviceLastError)( );
 }
 
 /*--------------------------------------------------------------------------*/

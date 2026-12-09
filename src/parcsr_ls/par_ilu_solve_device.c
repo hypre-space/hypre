@@ -8,6 +8,7 @@
 #include "_hypre_onedpl.hpp"
 #include "_hypre_parcsr_ls.h"
 #include "_hypre_utilities.hpp"
+#include "par_ilu_device.hpp"
 
 #if defined(HYPRE_USING_GPU)
 
@@ -1223,34 +1224,181 @@ hypre_ILUSolveRAPGMRESDevice(hypre_ParCSRMatrix   *A,
    return hypre_error_flag;
 }
 
-/* Apply a correction in factor coordinates, one kernel per level. */
+/*--------------------------------------------------------------------------
+ * hypre_ILUBJLSTriangularSolve
+ *
+ * Solve directly for single-block schedules or reuse a graph for wider schedules.
+ *--------------------------------------------------------------------------*/
+
+static HYPRE_Int
+hypre_ILUBJLSTriangularSolve(hypre_ParILUData *owner,
+                             HYPRE_Int         upper,
+                             hypre_CSRMatrix  *A,
+                             HYPRE_Int         num_levels,
+                             HYPRE_Int        *offsets,
+                             HYPRE_Int        *offsets_d,
+                             HYPRE_Int        *rows_d,
+                             HYPRE_Complex    *rhs_d)
+{
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+   hypre_DeviceStream      stream;
+   hypre_DeviceStream      capture_stream;
+   hypre_ILUBJLSGraphCache *cache;
+   hypre_DeviceGraphData   *g;
+
+   if (!hypre_CSRMatrixNumRows(A)) { return hypre_error_flag; }
+
+   /* Launch directly on the legacy stream or for single-block schedules. */
+   stream = hypre_HandleComputeStream(hypre_handle());
+   if (!stream || hypre_ParILUDataLevelSetSingleBlock(owner))
+   {
+      hypre_CSRMatrixILU0LevelSetTraverse(A, upper, num_levels, offsets,
+                                          offsets_d, rows_d, rhs_d, HYPRE_MAX_NTHREADS_BLOCK, stream);
+      return hypre_error_flag;
+   }
+
+   cache = (hypre_ILUBJLSGraphCache *) hypre_ParILUDataLevelSetGraph(owner, upper);
+   if (!cache)
+   {
+      cache = hypre_CTAlloc(hypre_ILUBJLSGraphCache, 1, HYPRE_MEMORY_HOST);
+      if (!cache) { return hypre_error_flag; }
+      hypre_ParILUDataLevelSetGraph(owner, upper) = cache;
+   }
+
+   g = &hypre_ILUBJLSGraphCacheHandler(cache);
+   if (hypre_DeviceGraphDataIsReady(g) &&
+       (hypre_ILUBJLSGraphCacheStream(cache) != stream ||
+        hypre_ILUBJLSGraphCacheI(cache) != hypre_CSRMatrixI(A) ||
+        hypre_ILUBJLSGraphCacheJ(cache) != hypre_CSRMatrixJ(A) ||
+        hypre_ILUBJLSGraphCacheData(cache) != hypre_CSRMatrixData(A) ||
+        hypre_ILUBJLSGraphCacheOffsets(cache) != offsets ||
+        hypre_ILUBJLSGraphCacheOffsetsD(cache) != offsets_d ||
+        hypre_ILUBJLSGraphCacheRows(cache) != rows_d ||
+        hypre_ILUBJLSGraphCacheRhs(cache) != rhs_d ||
+        hypre_ILUBJLSGraphCacheNumLevels(cache) != num_levels))
+   {
+      hypre_DeviceGraphDataIsReady(g) = 0;
+   }
+
+   if (!hypre_DeviceGraphDataIsReady(g))
+   {
+      if (hypre_DeviceGraphDataGraph(g) || hypre_DeviceGraphDataGraphExec(g))
+      {
+         if (hypre_DeviceReportError(hypre_DeviceSynchronizeRaw()) ||
+             !hypre_DeviceGraphReset(g)) { return hypre_error_flag; }
+      }
+
+      /* Isolate capture from the legacy stream. */
+      if (hypre_DeviceReportError(
+             hypre_DeviceStreamCreateWithFlagsRaw(&capture_stream, hypre_DeviceStreamNonBlocking)))
+      {
+         return hypre_error_flag;
+      }
+      if (!hypre_DeviceReportError(hypre_DeviceGraphStreamBeginCapture(capture_stream)))
+      {
+         hypre_CSRMatrixILU0LevelSetTraverse(A, upper, num_levels, offsets, offsets_d,
+                                             rows_d, rhs_d, HYPRE_MAX_NTHREADS_BLOCK, capture_stream);
+         /* End capture even after a launch failure. */
+         hypre_DeviceReportError(hypre_DeviceGraphStreamEndCapture(capture_stream,
+                                                                   &hypre_DeviceGraphDataGraph(g)));
+      }
+      hypre_DeviceReportError(hypre_DeviceStreamDestroyRaw(capture_stream));
+      if (hypre_error_flag)
+      {
+         hypre_error_w_msg(HYPRE_ERROR_GENERIC, "BJLS triangular solve graph capture failed");
+         return hypre_error_flag;
+      }
+      if (hypre_DeviceReportError(hypre_DeviceGraphInstantiate(&hypre_DeviceGraphDataGraphExec(g),
+                                                               hypre_DeviceGraphDataGraph(g))))
+      {
+         return hypre_error_flag;
+      }
+
+      hypre_ILUBJLSGraphCacheStream(cache)        = stream;
+      hypre_ILUBJLSGraphCacheI(cache)             = hypre_CSRMatrixI(A);
+      hypre_ILUBJLSGraphCacheJ(cache)             = hypre_CSRMatrixJ(A);
+      hypre_ILUBJLSGraphCacheData(cache)          = hypre_CSRMatrixData(A);
+      hypre_ILUBJLSGraphCacheRows(cache)          = rows_d;
+      hypre_ILUBJLSGraphCacheOffsetsD(cache)      = offsets_d;
+      hypre_ILUBJLSGraphCacheOffsets(cache)       = offsets;
+      hypre_ILUBJLSGraphCacheRhs(cache)           = rhs_d;
+      hypre_ILUBJLSGraphCacheNumLevels(cache)     = num_levels;
+      hypre_DeviceGraphDataIsReady(g) = 1;
+   }
+
+   if (hypre_DeviceReportError(hypre_DeviceGraphLaunch(hypre_DeviceGraphDataGraphExec(g), stream)))
+   {
+      hypre_DeviceGraphDataIsReady(g) = 0;
+   }
+#else
+   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILUBJLS triangular solves require CUDA/HIP");
+#endif
+   return hypre_error_flag;
+}
+
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+/*--------------------------------------------------------------------------
+ * hypreGPUKernel_ILUBJLSUpdate
+ *
+ * Apply the inverse permutation and add the correction in one pass.
+ * Each row has a unique destination.
+ *--------------------------------------------------------------------------*/
+
+__global__ void
+hypreGPUKernel_ILUBJLSUpdate(hypre_DeviceItem &item,
+                             HYPRE_Int       num_rows,
+                             HYPRE_Int      *perm,
+                             HYPRE_Complex  *correction,
+                             HYPRE_Complex  *solution)
+{
+   const HYPRE_Int row = (HYPRE_Int) hypre_gpu_get_grid_thread_id<1, 1>(item);
+
+   if (row < num_rows)
+   {
+      const HYPRE_Int destination = (perm) ? perm[row] : row;
+
+      solution[destination] += correction[row];
+   }
+}
+#endif
+
+/*--------------------------------------------------------------------------
+ * hypre_ILUSolveLULevelSetDevice
+ *
+ * Apply one residual correction using the level-set ILU factors.
+ *--------------------------------------------------------------------------*/
+
 HYPRE_Int
-hypre_ILUSolveLULevelSetDevice(hypre_ParCSRMatrix  *A,
+hypre_ILUSolveLULevelSetDevice(hypre_ParILUData    *owner,
+                               hypre_ParCSRMatrix  *A,
                                hypre_CSRMatrix     *matLU_d,
                                hypre_ParVector     *f,
                                hypre_ParVector     *u,
-                               HYPRE_Int           *perm,
+                               HYPRE_Int           *perm_d,
                                HYPRE_Int            num_low_levels,
                                HYPRE_Int           *low_set_offsets,
-                               HYPRE_Int           *d_low_set_rows,
+                               HYPRE_Int           *low_level_set_rows_d,
                                HYPRE_Int            num_upp_levels,
                                HYPRE_Int           *upp_set_offsets,
-                               HYPRE_Int           *d_upp_set_rows,
+                               HYPRE_Int           *upp_level_set_rows_d,
                                hypre_ParVector     *ftemp,
                                hypre_ParVector     *utemp)
 {
+   HYPRE_Int      num_rows     = hypre_ParCSRMatrixNumRows(A);
 
-   HYPRE_Int      num_rows    = hypre_ParCSRMatrixNumRows(A);
-
-   hypre_Vector  *utemp_local = hypre_ParVectorLocalVector(utemp);
-   HYPRE_Complex *utemp_data  = hypre_VectorData(utemp_local);
-   hypre_Vector  *ftemp_local = hypre_ParVectorLocalVector(ftemp);
-   HYPRE_Complex *ftemp_data  = hypre_VectorData(ftemp_local);
+   hypre_Vector  *utemp_local  = hypre_ParVectorLocalVector(utemp);
+   HYPRE_Complex *utemp_data_d = hypre_VectorData(utemp_local);
+   hypre_Vector  *ftemp_local  = hypre_ParVectorLocalVector(ftemp);
+   HYPRE_Complex *ftemp_data_d = hypre_VectorData(ftemp_local);
 
    HYPRE_Complex  alpha = -1.0;
    HYPRE_Complex  beta  =  1.0;
 
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+   dim3           bDim;
+   dim3           gDim;
+   HYPRE_Complex *u_data_d;
+
    HYPRE_ANNOTATE_FUNC_BEGIN;
    hypre_GpuProfilingPushRange("ILUSolveLevelSet");
 
@@ -1265,24 +1413,25 @@ hypre_ILUSolveLULevelSetDevice(hypre_ParCSRMatrix  *A,
       return hypre_error_flag;
    }
 
-   /* Apply permutation: the factorization was computed on the permuted matrix,
-    * so we must permute the residual into the same ordering before the solves. */
-   if (perm)
+   /* Permute the residual into factor order. */
+   if (perm_d)
    {
-      HYPRE_THRUST_CALL(gather, perm, perm + num_rows, ftemp_data, utemp_data);
+      HYPRE_THRUST_CALL(gather, perm_d, perm_d + num_rows, ftemp_data_d, utemp_data_d);
    }
    else
    {
-      hypre_TMemcpy(utemp_data, ftemp_data, HYPRE_Complex, num_rows,
+      hypre_TMemcpy(utemp_data_d, ftemp_data_d, HYPRE_Complex, num_rows,
                     HYPRE_MEMORY_DEVICE, HYPRE_MEMORY_DEVICE);
    }
 
-   hypre_CSRMatrixILU0LevelSetLSolve(matLU_d, num_low_levels, low_set_offsets,
-                                     d_low_set_rows, utemp_data);
+   hypre_ILUBJLSTriangularSolve(owner, 0, matLU_d, num_low_levels, low_set_offsets,
+                                hypre_ParILUDataLowLevelSetOffsetsD(owner), low_level_set_rows_d,
+                                utemp_data_d);
    if (!hypre_error_flag)
    {
-      hypre_CSRMatrixILU0LevelSetUSolve(matLU_d, num_upp_levels, upp_set_offsets,
-                                        d_upp_set_rows, utemp_data);
+      hypre_ILUBJLSTriangularSolve(owner, 1, matLU_d, num_upp_levels, upp_set_offsets,
+                                   hypre_ParILUDataUppLevelSetOffsetsD(owner), upp_level_set_rows_d,
+                                   utemp_data_d);
    }
 
    if (hypre_error_flag)
@@ -1292,16 +1441,12 @@ hypre_ILUSolveLULevelSetDevice(hypre_ParCSRMatrix  *A,
       return hypre_error_flag;
    }
 
-   if (perm)
-   {
-      HYPRE_THRUST_CALL(scatter, utemp_data, utemp_data + num_rows, perm, ftemp_data);
-   }
-   else
-   {
-      hypre_TMemcpy(ftemp_data, utemp_data, HYPRE_Complex, num_rows,
-                    HYPRE_MEMORY_DEVICE, HYPRE_MEMORY_DEVICE);
-   }
-   hypre_ParVectorAxpy(1.0, ftemp, u);
+   /* Accumulate the correction in solution order. */
+   bDim = hypre_GetDefaultDeviceBlockDimension();
+   gDim = hypre_GetDefaultDeviceGridDimension(num_rows, "thread", bDim);
+   u_data_d = hypre_VectorData(hypre_ParVectorLocalVector(u));
+   HYPRE_GPU_LAUNCH(hypreGPUKernel_ILUBJLSUpdate, gDim, bDim,
+                    num_rows, perm_d, utemp_data_d, u_data_d);
    hypre_SyncComputeStream();
 
    hypre_GpuProfilingPopRange();

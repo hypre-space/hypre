@@ -53,4 +53,6 @@ mpirun -np 2  ./ij -solver 0 -smtype 15 -smlv 1 -ilu_type 30 > ilu.out.325
 mpirun -np 1  ./ij -solver 81 -ilu_type 60 -ilu_reordering 0 > ilu.out.326
 mpirun -np 1  ./ij -solver 81 -ilu_type 60 -ilu_reordering 1 > ilu.out.327
 mpirun -np 1  ./ij -solver 80 -ilu_type 60 -ilu_reordering 1 > ilu.out.328
+# A central level of the 48-cubed stencil exceeds one thread block.
+mpirun -np 1  ./ij -n 48 48 48 -solver 81 -ilu_type 60 -ilu_reordering 0 -k 80 -max_iter 300 > ilu.out.329
 #CUDA_HIP_END

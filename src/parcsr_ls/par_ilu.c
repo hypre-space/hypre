@@ -13,6 +13,7 @@
 
 #include "_hypre_parcsr_ls.h"
 #include "_hypre_utilities.hpp"
+#include "par_ilu_device.hpp"
 
 /*--------------------------------------------------------------------------
  * hypre_ILUCreate
@@ -147,33 +148,75 @@ hypre_ILUCreate( void )
    return ilu_data;
 }
 
+#if defined(HYPRE_USING_GPU)
 /*--------------------------------------------------------------------------
- * hypre_ILUDestroy
+ * hypre_ILULevelSetCleanup
+ *
+ * Retire level schedules and cached graphs before freeing factors and vectors.
+ * Report cleanup failure separately from the accumulated error flag.
  *--------------------------------------------------------------------------*/
 
-#if defined(HYPRE_USING_GPU)
-/* Called before factors and scratch vectors are freed. Synchronization is paid
- * only at rebuild/destruction, never during steady-state application. */
 HYPRE_Int
-hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data)
+hypre_ILULevelSetCleanup(hypre_ParILUData *ilu_data,
+                         HYPRE_Int       *cleanup_failed)
 {
-   if (ilu_data->combined_perm_d) { hypre_SyncDevice(); }
-   hypre_TFree(ilu_data->low_level_set_offsets, HYPRE_MEMORY_HOST);
-   hypre_TFree(ilu_data->upp_level_set_offsets, HYPRE_MEMORY_HOST);
-   hypre_TFree(ilu_data->d_low_level_set_rows, HYPRE_MEMORY_DEVICE);
-   hypre_TFree(ilu_data->d_upp_level_set_rows, HYPRE_MEMORY_DEVICE);
-   hypre_TFree(ilu_data->combined_perm_d, HYPRE_MEMORY_DEVICE);
-   ilu_data->num_low_levels = ilu_data->num_upp_levels = 0;
-   ilu_data->ls_ready = 0;
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+   hypre_ILUBJLSGraphCache *low_cache = (hypre_ILUBJLSGraphCache *)
+                                        hypre_ParILUDataLevelSetGraph(ilu_data, 0);
+   hypre_ILUBJLSGraphCache *upp_cache = (hypre_ILUBJLSGraphCache *)
+                                        hypre_ParILUDataLevelSetGraph(ilu_data, 1);
+#endif
+
+   hypre_ParILUDataLevelSetReady(ilu_data) = 0;
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+   if ((hypre_ParILUDataCombinedPermD(ilu_data) || low_cache || upp_cache) &&
+       hypre_DeviceSynchronizeRaw() != 0)
+   {
+      hypre_error_w_msg(HYPRE_ERROR_GENERIC, "ILUBJLS synchronization before cleanup failed");
+      *cleanup_failed = 1;
+      return hypre_error_flag;
+   }
+
+   if ((low_cache && !hypre_DeviceGraphReset(&hypre_ILUBJLSGraphCacheHandler(low_cache))) ||
+       (upp_cache && !hypre_DeviceGraphReset(&hypre_ILUBJLSGraphCacheHandler(upp_cache))))
+   {
+      *cleanup_failed = 1;
+      return hypre_error_flag;
+   }
+
+   hypre_TFree(hypre_ParILUDataLevelSetGraph(ilu_data, 0), HYPRE_MEMORY_HOST);
+   hypre_TFree(hypre_ParILUDataLevelSetGraph(ilu_data, 1), HYPRE_MEMORY_HOST);
+#else
+   if (hypre_ParILUDataCombinedPermD(ilu_data)) { hypre_SyncDevice(); }
+#endif
+
+   hypre_TFree(hypre_ParILUDataLowLevelSetOffsets(ilu_data), HYPRE_MEMORY_HOST);
+   hypre_TFree(hypre_ParILUDataUppLevelSetOffsets(ilu_data), HYPRE_MEMORY_HOST);
+   hypre_TFree(hypre_ParILUDataLowLevelSetOffsetsD(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_TFree(hypre_ParILUDataUppLevelSetOffsetsD(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_ParILUDataLevelSetSingleBlock(ilu_data) = 0;
+   hypre_TFree(hypre_ParILUDataLowLevelSetRowsD(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_TFree(hypre_ParILUDataUppLevelSetRowsD(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_TFree(hypre_ParILUDataCombinedPermD(ilu_data), HYPRE_MEMORY_DEVICE);
+   hypre_ParILUDataNumLowLevels(ilu_data) = hypre_ParILUDataNumUppLevels(ilu_data) = 0;
+
+   *cleanup_failed = 0;
    return hypre_error_flag;
 }
 #endif
+
+/*--------------------------------------------------------------------------
+ * hypre_ILUDestroy
+ *--------------------------------------------------------------------------*/
 
 HYPRE_Int
 hypre_ILUDestroy( void *data )
 {
    hypre_ParILUData      *ilu_data = (hypre_ParILUData*) data;
    HYPRE_MemoryLocation   memory_location;
+#if defined(HYPRE_USING_GPU)
+   HYPRE_Int              cleanup_failed;
+#endif
 
    if (ilu_data)
    {
@@ -196,7 +239,8 @@ hypre_ILUDestroy( void *data )
 
       /* GPU additional data */
 #if defined(HYPRE_USING_GPU)
-      hypre_ILULevelSetCleanup(ilu_data);
+      hypre_ILULevelSetCleanup(ilu_data, &cleanup_failed);
+      if (cleanup_failed) { return hypre_error_flag; }
       hypre_ParCSRMatrixDestroy( hypre_ParILUDataAperm(ilu_data) );
       hypre_ParCSRMatrixDestroy( hypre_ParILUDataR(ilu_data) );
       hypre_ParCSRMatrixDestroy( hypre_ParILUDataP(ilu_data) );
@@ -458,7 +502,7 @@ hypre_ILUSetType( void      *ilu_vdata,
 #if defined(HYPRE_USING_GPU)
    if (ilu_type == 60)
    {
-      ilu_data->ls_ready = 0;
+      hypre_ParILUDataLevelSetReady(ilu_data) = 0;
    }
 #endif
    hypre_ParILUDataIluType(ilu_data) = ilu_type;

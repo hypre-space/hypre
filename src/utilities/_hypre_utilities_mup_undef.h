@@ -80,6 +80,7 @@
 #undef hypre_CreateNextDirOfSequence
 #undef hypre_DataExchangeList
 #undef hypre_DestroyBinaryTree
+#undef hypre_DeviceGetLastError
 #undef hypre_DoubleQuickSplit
 #undef hypre_EndTiming_fcn
 #undef hypre_FinalizeAllTimings_fcn
@@ -89,7 +90,6 @@
 #undef hypre_GetDevice
 #undef hypre_GetDeviceCount
 #undef hypre_GetDeviceGSMethod
-#undef hypre_GetDeviceLastError
 #undef hypre_GetDeviceMaxShmemSize
 #undef hypre_GetExecPolicy1
 #undef hypre_GetExecPolicy2

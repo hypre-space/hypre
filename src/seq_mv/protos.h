@@ -389,10 +389,4 @@ HYPRE_Int hypre_CSRMatrixComputeLevelSetsHost(hypre_CSRMatrix *A,
                                               HYPRE_Int **upp_rows, HYPRE_Int *num_low, HYPRE_Int *num_upp, HYPRE_Int *max_width);
 #if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
 HYPRE_Int hypre_CSRMatrixMoveDiagFirstOrderedDevice(hypre_CSRMatrix *A);
-HYPRE_Int hypre_CSRMatrixILU0LevelSetFactorization(hypre_CSRMatrix *A,
-                                                   HYPRE_Int num_levels, HYPRE_Int *offsets, HYPRE_Int *rows);
-HYPRE_Int hypre_CSRMatrixILU0LevelSetLSolve(hypre_CSRMatrix *A,
-                                            HYPRE_Int num_levels, HYPRE_Int *offsets, HYPRE_Int *rows, HYPRE_Complex *f);
-HYPRE_Int hypre_CSRMatrixILU0LevelSetUSolve(hypre_CSRMatrix *A,
-                                            HYPRE_Int num_levels, HYPRE_Int *offsets, HYPRE_Int *rows, HYPRE_Complex *f);
 #endif

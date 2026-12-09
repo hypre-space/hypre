@@ -38,7 +38,7 @@ FILES="\
 "
 
 if [ "${HYPRE_TEST_CUDA_HIP:-0}" -eq 1 ]; then
-   FILES="$FILES ${TNAME}.out.326 ${TNAME}.out.327 ${TNAME}.out.328"
+   FILES="$FILES ${TNAME}.out.326 ${TNAME}.out.327 ${TNAME}.out.328 ${TNAME}.out.329"
 fi
 
 for i in $FILES

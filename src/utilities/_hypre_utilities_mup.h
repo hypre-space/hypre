@@ -223,6 +223,13 @@ HYPRE_Int
 hypre_DestroyBinaryTree_long_dbl( hypre_BinaryTree *tree );
 
 HYPRE_Int
+hypre_DeviceGetLastError_flt( void );
+HYPRE_Int
+hypre_DeviceGetLastError_dbl( void );
+HYPRE_Int
+hypre_DeviceGetLastError_long_dbl( void );
+
+HYPRE_Int
 hypre_DoubleQuickSplit_flt( hypre_float *values, HYPRE_Int *indices, HYPRE_Int list_length, HYPRE_Int NumberKept );
 HYPRE_Int
 hypre_DoubleQuickSplit_dbl( hypre_double *values, HYPRE_Int *indices, HYPRE_Int list_length, HYPRE_Int NumberKept );
@@ -284,13 +291,6 @@ HYPRE_Int
 hypre_GetDeviceGSMethod_dbl( void );
 HYPRE_Int
 hypre_GetDeviceGSMethod_long_dbl( void );
-
-HYPRE_Int
-hypre_GetDeviceLastError_flt( void );
-HYPRE_Int
-hypre_GetDeviceLastError_dbl( void );
-HYPRE_Int
-hypre_GetDeviceLastError_long_dbl( void );
 
 HYPRE_Int
 hypre_GetDeviceMaxShmemSize_flt( hypre_int device_id, hypre_int *max_size_ptr, hypre_int *max_size_optin_ptr );
