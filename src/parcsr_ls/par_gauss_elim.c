@@ -98,7 +98,7 @@ hypre_GaussElimSetup(hypre_ParAMGData *amg_data,
    {
       /* Fallback to host execution when dependency libraries are not met (cuSOLVER/MAGMA) */
 #if defined(HYPRE_USING_CUDA) && !defined(HYPRE_USING_CUSOLVER) && !defined(HYPRE_USING_MAGMA) ||\
-    (defined(HYPRE_USING_HIP) && !defined(HYPRE_USING_MAGMA))
+    (defined(HYPRE_USING_HIP) && !defined(HYPRE_USING_MAGMA) || defined (HYPRE_USING_SYCL))
       ge_memory_location = HYPRE_MEMORY_HOST;
 #else
       ge_memory_location = memory_location;
@@ -359,7 +359,7 @@ hypre_GaussElimSetup(hypre_ParAMGData *amg_data,
     *  Factorization phase
     *-----------------------------------------------------------------*/
 
-#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+#if defined(HYPRE_USING_GPU)
    HYPRE_ExecutionPolicy exec = hypre_GetExecPolicy1(ge_memory_location);
 
    if (exec == HYPRE_EXEC_DEVICE)
@@ -626,7 +626,7 @@ hypre_GaussElimSolve(hypre_ParAMGData *amg_data,
     *  Gaussian elimination solve
     *-----------------------------------------------------------------*/
 
-#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+#if defined(HYPRE_USING_GPU)
    HYPRE_ExecutionPolicy  exec = hypre_GetExecPolicy1(ge_memory_location);
 
    if (exec == HYPRE_EXEC_DEVICE)

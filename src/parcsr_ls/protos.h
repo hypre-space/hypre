@@ -625,12 +625,14 @@ HYPRE_Int hypre_ParCSRRelax_Cheby_Solve( hypre_ParCSRMatrix *A, hypre_ParVector 
                                          hypre_ParVector *tmp_vec );
 
 /* par_cheby_device.c */
+#if defined(HYPRE_USING_GPU)
 HYPRE_Int hypre_ParCSRRelax_Cheby_SolveDevice( hypre_ParCSRMatrix *A, hypre_ParVector *f,
                                                HYPRE_Real *ds_data, HYPRE_Real *coefs,
                                                HYPRE_Int order, HYPRE_Int scale, HYPRE_Int variant,
                                                hypre_ParVector *u, hypre_ParVector *v,
                                                hypre_ParVector *r, hypre_ParVector *orig_u_vec,
                                                hypre_ParVector *tmp_vec );
+#endif
 
 /* par_coarsen.c */
 HYPRE_Int hypre_BoomerAMGCoarsen ( hypre_ParCSRMatrix *S, hypre_ParCSRMatrix *A, HYPRE_Int CF_init,
@@ -1016,11 +1018,12 @@ HYPRE_Int hypre_GenerateSendMapAndCommPkg ( MPI_Comm comm, HYPRE_Int num_sends, 
                                             HYPRE_Int *recv_procs, HYPRE_Int *send_procs, HYPRE_Int *recv_vec_starts, hypre_ParCSRMatrix *A );
 
 /* par_ge_device.c */
+#if defined(HYPRE_USING_GPU)
 HYPRE_Int hypre_GaussElimSetupDevice ( hypre_ParAMGData *amg_data, HYPRE_Int level,
                                        HYPRE_Int solver_type );
 HYPRE_Int hypre_GaussElimSolveDevice ( hypre_ParAMGData *amg_data, HYPRE_Int level,
                                        HYPRE_Int solver_type );
-
+#endif
 /* par_gauss_elim.c */
 HYPRE_Int hypre_GaussElimSetup ( hypre_ParAMGData *amg_data, HYPRE_Int level,
                                  HYPRE_Int solver_type );
