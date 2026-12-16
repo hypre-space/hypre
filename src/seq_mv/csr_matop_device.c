@@ -4210,8 +4210,6 @@ hypre_CSRMatrixTriLowerUpperSolveOnemklsparse(char              uplo,
 }
 #endif // #if defined(HYPRE_USING_CUSPARSE) #elif defined(HYPRE_USING_ROCSPARSE)
 
-#if defined(HYPRE_USING_CUSPARSE) || defined(HYPRE_USING_ROCSPARSE)
-
 /*--------------------------------------------------------------------------
  * hypre_CSRMatrixILU0
  *
@@ -4221,6 +4219,11 @@ hypre_CSRMatrixTriLowerUpperSolveOnemklsparse(char              uplo,
 HYPRE_Int
 hypre_CSRMatrixILU0(hypre_CSRMatrix *A)
 {
+
+#if defined (HYPRE_USING_SYCL)
+      hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Device ILU0 not implemented for SYCL!\n");
+#else // defined(HYPRE_USING_CUSPARSE) || defined(HYPRE_USING_ROCSPARSE)
+
    /* Input matrix data */
    HYPRE_Int                 num_rows          = hypre_CSRMatrixNumRows(A);
    HYPRE_Int                 num_cols          = hypre_CSRMatrixNumCols(A);
@@ -4446,9 +4449,9 @@ hypre_CSRMatrixILU0(hypre_CSRMatrix *A)
    hypre_GpuProfilingPopRange();
    HYPRE_ANNOTATE_FUNC_END;
 
+#endif /* #else defined(HYPRE_USING_CUSPARSE) || defined(HYPRE_USING_ROCSPARSE) */
+
    return hypre_error_flag;
 }
-
-#endif /* #if defined(HYPRE_USING_CUSPARSE) || defined(HYPRE_USING_ROCSPARSE) */
 
 #endif /* #if defined(HYPRE_USING_GPU) */
