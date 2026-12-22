@@ -603,7 +603,7 @@ hypre_IJMatrixGetValuesParCSR( hypre_IJMatrix *matrix,
             }
             for (j = diag_i[row_local]; j < diag_i[row_local + 1]; j++)
             {
-               cols[indx] = (HYPRE_BigInt)diag_j[j] + col_0;
+               cols[indx] = (HYPRE_BigInt)diag_j[j] + col_0 + first;
                values[indx++] = diag_data[j];
                if (zero_out)
                {
@@ -612,7 +612,7 @@ hypre_IJMatrixGetValuesParCSR( hypre_IJMatrix *matrix,
             }
             for (j = offd_i[row_local]; j < offd_i[row_local + 1]; j++)
             {
-               cols[indx] = col_map_offd[offd_j[j]];
+               cols[indx] = col_map_offd[offd_j[j]] + first;
                values[indx++] = offd_data[j];
                if (zero_out)
                {

@@ -574,6 +574,7 @@ hypre_GMRESSolve(void  *gmres_vdata,
          hypre_TFreeF(hh, gmres_functions);
 
          (gmres_data -> num_iterations) = iter;
+         (gmres_data -> rel_residual_norm) = 0.0;
          HYPRE_ANNOTATE_FUNC_END;
 
          return hypre_error_flag;

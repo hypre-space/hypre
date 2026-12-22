@@ -92,8 +92,8 @@ int HYPRE_LSI_DSuperLUDestroy( HYPRE_Solver solver )
 
 int HYPRE_LSI_DSuperLUSetOutputLevel(HYPRE_Solver solver, int level)
 {
-   HYPRE_LSI_DSuperLU *sluPtr = (HYPRE_LSI_DSuperLU *) solver;
-   sluPtr->outputLevel_ = level;
+   hypre_DSLUData *dslu_data = (hypre_DSLUData *) solver;
+   hypre_DSLUDataPrintLevel(dslu_data) = level;
    return 0;
 }
 
