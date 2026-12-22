@@ -44,9 +44,9 @@ hypre_MGRSolve( void               *mgr_vdata,
    HYPRE_Complex        fp_neg_one = - fp_one;
    HYPRE_Real           conv_factor = 0.0;
    HYPRE_Real           resnorm = 1.0;
-   HYPRE_Real           init_resnorm = 0.0;
+   HYPRE_Real           init_resnorm = 1.0;
    HYPRE_Real           rel_resnorm;
-   HYPRE_Real           rhs_norm = 0.0;
+   HYPRE_Real           rhs_norm = 1.0;
    HYPRE_Real           old_resnorm;
    HYPRE_Real           ieee_check = 0.;
 
@@ -699,7 +699,7 @@ hypre_MGRFRelaxAtLevel( hypre_ParMGRData *mgr_data,
    {
       /* V-cycle smoother for A_ff */
       HYPRE_Real resnorm = 0.0, init_resnorm;
-      HYPRE_Real rhs_norm = 0.0, old_resnorm;
+      HYPRE_Real rhs_norm = 1.0, old_resnorm;
       HYPRE_Real rel_resnorm = fp_one;
       HYPRE_Real conv_factor = fp_one;
       if (frelax_print_level > 1)

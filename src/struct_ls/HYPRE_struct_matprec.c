@@ -232,7 +232,7 @@ HYPRE_StructMatPrecSolve( HYPRE_StructSolver solver,
    HYPRE_Int             logging        = (solver -> logging);
    HYPRE_Real           *norms          = (solver -> norms);
    HYPRE_Real           *rel_norms      = (solver -> rel_norms);
-   HYPRE_Real            b_dot_b = 0.0, r_dot_r = 0.0, eps = 0.0;
+   HYPRE_Real            b_dot_b = 1.0, r_dot_r = 0.0, eps = 0.0;
 
    HYPRE_Int             iter;
 

@@ -860,9 +860,9 @@ hypre_SchwarzOverlapSolve(hypre_SchwarzData       *schwarz_data,
    u_local_data = hypre_VectorData(u_local_vec);
    vtemp_data = hypre_VectorData(hypre_ParVectorLocalVector(Vtemp));
 
-   HYPRE_Real            init_res_norm = 0.0;
+   HYPRE_Real            init_res_norm = 1.0;
    HYPRE_Real            rel_res_norm = 1.0;
-   HYPRE_Real            rhs_norm = 0.0;
+   HYPRE_Real            rhs_norm = 1.0;
    HYPRE_Real            old_res_norm;
    HYPRE_Real            conv_factor = 0.0;
 
