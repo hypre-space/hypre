@@ -138,7 +138,8 @@ hypre_MatrixStatsArrayDestroy(hypre_MatrixStatsArray *stats_array)
  * Sqsum re-centered on the global mean (Chan/Pebay parallel-variance combine):
  *   global_sqsum = sum_p ( local_sqsum_p + n_p * (local_mean_p - global_mean)^2 )
  *
- * Uses 5 Allreduces:
+ * In extrema-only mode, the first Allreduce returns row and weight extrema.
+ * Full statistics also use the remaining Allreduces:
  *   1. MAX over packed [-min_nnz, max_nnz, -min_rowsum, max_rowsum,
  *                       -min_absrowsum, max_absrowsum]
  *   2. SUM over nonzero counts as HYPRE_Real to preflight BigInt range
@@ -166,6 +167,7 @@ hypre_MatrixStatsReduce(hypre_MatrixStats *local_stats,
    HYPRE_Real     global_dev_sqsum_nnz, global_dev_sqsum_rowsum, global_dev_sqsum_absrowsum;
    HYPRE_Real     inv_global_num_rows;
    HYPRE_Int      i;
+   HYPRE_Int      extrema_only;
    HYPRE_Int      local_overflow;
    HYPRE_Int      global_overflow;
 
@@ -183,6 +185,7 @@ hypre_MatrixStatsReduce(hypre_MatrixStats *local_stats,
    }
 
    local_num_rows   = hypre_MatrixStatsNumRows(local_stats);
+   extrema_only    = hypre_MatrixStatsExtremaOnly(local_stats);
    local_avg_nnz    = hypre_MatrixStatsNnzrowAvg(local_stats);
    local_avg_rowsum = hypre_MatrixStatsRowsumAvg(local_stats);
    local_avg_absrowsum = hypre_MatrixStatsAbsrowsumAvg(local_stats);
@@ -196,8 +199,10 @@ hypre_MatrixStatsReduce(hypre_MatrixStats *local_stats,
       real_send[1] =  (HYPRE_Real) hypre_MatrixStatsNnzrowMax(local_stats);
       real_send[2] = -hypre_MatrixStatsRowsumMin(local_stats);
       real_send[3] =  hypre_MatrixStatsRowsumMax(local_stats);
-      real_send[4] = -hypre_MatrixStatsAbsrowsumMin(local_stats);
-      real_send[5] =  hypre_MatrixStatsAbsrowsumMax(local_stats);
+      real_send[4] = (extrema_only) ? -hypre_MatrixStatsWeightMin(local_stats) :
+                     -hypre_MatrixStatsAbsrowsumMin(local_stats);
+      real_send[5] = (extrema_only) ? hypre_MatrixStatsWeightMax(local_stats) :
+                     hypre_MatrixStatsAbsrowsumMax(local_stats);
    }
    else
    {
@@ -209,6 +214,20 @@ hypre_MatrixStatsReduce(hypre_MatrixStats *local_stats,
       real_send[5] = -HYPRE_REAL_MAX;
    }
    hypre_MPI_Allreduce(real_send, real_recv, 6, HYPRE_MPI_REAL, hypre_MPI_MAX, comm);
+
+   /* AMG already has the global matrix dimensions and nonzero counts. */
+   if (extrema_only)
+   {
+      HYPRE_Int has_rows = real_recv[1] >= 0.0;
+      hypre_MatrixStatsNnzrowMin(global_stats) = (has_rows) ? (HYPRE_Int) - real_recv[0] : 0;
+      hypre_MatrixStatsNnzrowMax(global_stats) = (has_rows) ? (HYPRE_Int)  real_recv[1] : 0;
+      hypre_MatrixStatsRowsumMin(global_stats) = (has_rows) ? -real_recv[2] : 0.0;
+      hypre_MatrixStatsRowsumMax(global_stats) = (has_rows) ?  real_recv[3] : 0.0;
+      hypre_MatrixStatsWeightMin(global_stats) = (has_rows) ? -real_recv[4] : 0.0;
+      hypre_MatrixStatsWeightMax(global_stats) = (has_rows) ?  real_recv[5] : 0.0;
+      return hypre_error_flag;
+   }
+
    for (i = 0; i < 6; i++)
    {
       extrema_recv[i] = real_recv[i];
