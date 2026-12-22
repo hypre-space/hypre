@@ -388,14 +388,14 @@ hypre_spgemm_symbolic( hypre_DeviceItem             &item,
       {
          if (GROUP_SIZE <= HYPRE_WARP_SIZE)
          {
-            failed = (char) group_reduce_sum<hypre_int, NUM_GROUPS_PER_BLOCK, GROUP_SIZE>(item,
-                                                                                          (hypre_int) failed);
+            failed = group_reduce_sum<hypre_int, NUM_GROUPS_PER_BLOCK, GROUP_SIZE>(item,
+                                                                                   (hypre_int) failed) > 0;
          }
          else
          {
-            failed = (char) group_reduce_sum<HYPRE_Int, NUM_GROUPS_PER_BLOCK, GROUP_SIZE>(item,
-                                                                                          (HYPRE_Int) failed,
-                                                                                          s_HashKeys);
+            failed = group_reduce_sum<HYPRE_Int, NUM_GROUPS_PER_BLOCK, GROUP_SIZE>(item,
+                                                                                   (HYPRE_Int) failed,
+                                                                                   s_HashKeys) > 0;
          }
       }
 
@@ -408,7 +408,7 @@ hypre_spgemm_symbolic( hypre_DeviceItem             &item,
 
          if (CAN_FAIL)
          {
-            rf[ii] = failed > 0;
+            rf[ii] = failed;
          }
       }
    }
