@@ -9,7 +9,10 @@
 #include <stdio.h>
 #include "_hypre_utilities.h"
 
-#ifdef HYPRE_USING_OPENMP
+/* This file is compiled once per precision in mixed-precision builds. The
+ * OpenMP thread functions below have no precision suffix, so they are defined
+ * in the double-precision pass only, as the mixed-precision globals are. */
+#if defined(HYPRE_USING_OPENMP) && (!defined(hypre_MP_BUILD) || defined(hypre_DEFINE_GLOBAL_MP))
 
 HYPRE_Int
 hypre_NumThreads( void )
