@@ -79,9 +79,9 @@ hypre_ILUSolve( void               *ilu_vdata,
    HYPRE_Real            beta               = 1.0;
    HYPRE_Real            conv_factor        = 0.0;
    HYPRE_Real            resnorm            = 1.0;
-   HYPRE_Real            init_resnorm       = 0.0;
+   HYPRE_Real            init_resnorm       = 1.0;
    HYPRE_Real            rel_resnorm;
-   HYPRE_Real            rhs_norm           = 0.0;
+   HYPRE_Real            rhs_norm           = 1.0;
    HYPRE_Real            old_resnorm;
    HYPRE_Real            ieee_check         = 0.0;
    HYPRE_Real            operat_cmplxty     = hypre_ParILUDataOperatorComplexity(ilu_data);
@@ -1604,9 +1604,9 @@ hypre_NSHSolve( void               *nsh_vdata,
    HYPRE_Real            beta           = 1.0;
    HYPRE_Real            conv_factor    = 0.0;
    HYPRE_Real            resnorm        = 1.0;
-   HYPRE_Real            init_resnorm   = 0.0;
+   HYPRE_Real            init_resnorm   = 1.0;
    HYPRE_Real            rel_resnorm;
-   HYPRE_Real            rhs_norm       = 0.0;
+   HYPRE_Real            rhs_norm       = 1.0;
    HYPRE_Real            old_resnorm;
    HYPRE_Real            ieee_check     = 0.0;
    HYPRE_Real            operat_cmplxty = hypre_ParNSHDataOperatorComplexity(nsh_data);
