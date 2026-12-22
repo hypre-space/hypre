@@ -22,3 +22,7 @@ Final Relative Residual Norm = 5.384680e-09
 Iterations = 16
 Final Relative Residual Norm = 5.384680e-09
 
+# Output file: spgemm.out.6
+Iterations = 16
+Final Relative Residual Norm = 5.384680e-09
+

@@ -14,7 +14,7 @@ ATOL=$2
 
 grep "Iterations" ${TNAME}.out.0 > ${TNAME}.testdata
 
-for i in 1 2 3 4 5
+for i in 1 2 3 4 5 6
 do
   grep "Iterations" ${TNAME}.out.$i > ${TNAME}.testdata.temp
   diff ${TNAME}.testdata ${TNAME}.testdata.temp >&2
@@ -31,6 +31,7 @@ FILES="\
  ${TNAME}.out.3\
  ${TNAME}.out.4\
  ${TNAME}.out.5\
+ ${TNAME}.out.6\
 "
 
 for i in $FILES
