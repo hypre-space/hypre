@@ -28,6 +28,8 @@ typedef struct
    HYPRE_Real         absrowsum_min;
    HYPRE_Real         absrowsum_max;
    HYPRE_Real         absrowsum_sum;
+   HYPRE_Real         weight_min;
+   HYPRE_Real         weight_max;
 } hypre_ParCSRMatrixStatsPassOneData;
 
 typedef struct
@@ -44,6 +46,7 @@ struct hypre_FunctorParCSRMatrixStatsPassOneRow
    HYPRE_Int     *offd_i;
    HYPRE_Complex *offd_a;
    HYPRE_Real     threshold;
+   HYPRE_Int      extrema_only;
 
    __host__ __device__
    hypre_ParCSRMatrixStatsPassOneData operator()(HYPRE_Int row) const
@@ -56,21 +59,41 @@ struct hypre_FunctorParCSRMatrixStatsPassOneRow
       HYPRE_Real rowsum     = 0.0;
       HYPRE_Real absrowsum  = 0.0;
       hypre_ulonglongint actual_nonzeros = 0ULL;
+      HYPRE_Real weight_min = HYPRE_REAL_MAX;
+      HYPRE_Real weight_max = 0.0;
 
       for (HYPRE_Int j = diag_start; j < diag_end; j++)
       {
-         HYPRE_Real absvalue = hypre_cabs(diag_a[j]);
-         actual_nonzeros += (absvalue > threshold) ? 1ULL : 0ULL;
-         rowsum          += diag_a[j];
-         absrowsum       += absvalue;
+         rowsum += diag_a[j];
+         if (extrema_only)
+         {
+            HYPRE_Real weight = diag_a[j];
+            weight_min = hypre_min(weight_min, weight);
+            weight_max = hypre_max(weight_max, (weight != 1.0) ? weight : 0.0);
+         }
+         else
+         {
+            HYPRE_Real absvalue = hypre_cabs(diag_a[j]);
+            actual_nonzeros += (absvalue > threshold) ? 1ULL : 0ULL;
+            absrowsum += absvalue;
+         }
       }
 
       for (HYPRE_Int j = offd_start; j < offd_end; j++)
       {
-         HYPRE_Real absvalue = hypre_cabs(offd_a[j]);
-         actual_nonzeros += (absvalue > threshold) ? 1ULL : 0ULL;
-         rowsum          += offd_a[j];
-         absrowsum       += absvalue;
+         rowsum += offd_a[j];
+         if (extrema_only)
+         {
+            HYPRE_Real weight = offd_a[j];
+            weight_min = hypre_min(weight_min, weight);
+            weight_max = hypre_max(weight_max, (weight != 1.0) ? weight : 0.0);
+         }
+         else
+         {
+            HYPRE_Real absvalue = hypre_cabs(offd_a[j]);
+            actual_nonzeros += (absvalue > threshold) ? 1ULL : 0ULL;
+            absrowsum += absvalue;
+         }
       }
 
       hypre_ParCSRMatrixStatsPassOneData result;
@@ -83,6 +106,8 @@ struct hypre_FunctorParCSRMatrixStatsPassOneRow
       result.absrowsum_min   = absrowsum;
       result.absrowsum_max   = absrowsum;
       result.absrowsum_sum   = absrowsum;
+      result.weight_min      = weight_min;
+      result.weight_max      = weight_max;
 
       return result;
    }
@@ -106,6 +131,8 @@ struct hypre_FunctorParCSRMatrixStatsPassOneReduce
       result.absrowsum_min   = hypre_min(a.absrowsum_min, b.absrowsum_min);
       result.absrowsum_max   = hypre_max(a.absrowsum_max, b.absrowsum_max);
       result.absrowsum_sum   = a.absrowsum_sum + b.absrowsum_sum;
+      result.weight_min      = hypre_min(a.weight_min, b.weight_min);
+      result.weight_max      = hypre_max(a.weight_max, b.weight_max);
 
       return result;
    }
@@ -195,6 +222,8 @@ hypre_ParCSRMatrixStatsComputePassOneLocalDevice(hypre_ParCSRMatrix *A,
    init.absrowsum_min   = HYPRE_REAL_MAX;
    init.absrowsum_max   = 0.0;
    init.absrowsum_sum   = 0.0;
+   init.weight_min      = (hypre_CSRMatrixNumNonzeros(diag)) ? HYPRE_REAL_MAX : 1.0;
+   init.weight_max      = 0.0;
 
    if (num_rows <= 0)
    {
@@ -216,7 +245,8 @@ hypre_ParCSRMatrixStatsComputePassOneLocalDevice(hypre_ParCSRMatrix *A,
       hypre_CSRMatrixData(diag),
       hypre_CSRMatrixI(offd),
       hypre_CSRMatrixData(offd),
-      hypre_MatrixStatsActualThreshold(stats)
+      hypre_MatrixStatsActualThreshold(stats),
+      hypre_MatrixStatsExtremaOnly(stats)
    };
 
 #if defined(HYPRE_USING_SYCL)
@@ -248,6 +278,8 @@ hypre_ParCSRMatrixStatsComputePassOneLocalDevice(hypre_ParCSRMatrix *A,
    hypre_MatrixStatsAbsrowsumMin(stats)   = result.absrowsum_min;
    hypre_MatrixStatsAbsrowsumMax(stats)   = result.absrowsum_max;
    hypre_MatrixStatsAbsrowsumAvg(stats)   = result.absrowsum_sum;
+   hypre_MatrixStatsWeightMin(stats)      = result.weight_min;
+   hypre_MatrixStatsWeightMax(stats)      = result.weight_max;
 
    return hypre_error_flag;
 }
