@@ -1,0 +1,36 @@
+#!/bin/bash
+# Copyright (c) 1998 Lawrence Livermore National Security, LLC and other
+# HYPRE Project Developers. See the top-level COPYRIGHT file for details.
+#
+# SPDX-License-Identifier: (Apache-2.0 OR MIT)
+
+#=============================================================================
+# Device SpGEMM algorithms in BoomerAMG setup (GPU options are ignored on CPUs)
+#    out.0: unbinned
+#    out.1: binned (see issue #1701)
+#    out.2-5: with row nnz estimation (over- and underestimates)
+#=============================================================================
+
+mpirun -np 1 ./ij -frombinfile data/chain_dense_row_np1/IJ.A.i4f4 -rhsisone \
+ -solver 1 -pmis -interptype 6 -Pmx 4 -rlx 18 -keepT 1 -exec_device -memory_device -use_curand 0 \
+ -mm_vendor 0 -spgemm_binned 0 -spgemm_alg 1 -spgemm_rowest 1 > spgemm.out.0
+
+mpirun -np 1 ./ij -frombinfile data/chain_dense_row_np1/IJ.A.i4f4 -rhsisone \
+ -solver 1 -pmis -interptype 6 -Pmx 4 -rlx 18 -keepT 1 -exec_device -memory_device -use_curand 0 \
+ -mm_vendor 0 -spgemm_binned 1 -spgemm_alg 1 -spgemm_rowest 1 > spgemm.out.1
+
+mpirun -np 1 ./ij -frombinfile data/chain_dense_row_np1/IJ.A.i4f4 -rhsisone \
+ -solver 1 -pmis -interptype 6 -Pmx 4 -rlx 18 -keepT 1 -exec_device -memory_device -use_curand 0 \
+ -mm_vendor 0 -spgemm_binned 0 -spgemm_alg 3 -spgemm_rowest 1 > spgemm.out.2
+
+mpirun -np 1 ./ij -frombinfile data/chain_dense_row_np1/IJ.A.i4f4 -rhsisone \
+ -solver 1 -pmis -interptype 6 -Pmx 4 -rlx 18 -keepT 1 -exec_device -memory_device -use_curand 0 \
+ -mm_vendor 0 -spgemm_binned 1 -spgemm_alg 3 -spgemm_rowest 1 > spgemm.out.3
+
+mpirun -np 1 ./ij -frombinfile data/chain_dense_row_np1/IJ.A.i4f4 -rhsisone \
+ -solver 1 -pmis -interptype 6 -Pmx 4 -rlx 18 -keepT 1 -exec_device -memory_device -use_curand 0 \
+ -mm_vendor 0 -spgemm_binned 0 -spgemm_alg 3 -spgemm_rowest 2 > spgemm.out.4
+
+mpirun -np 1 ./ij -frombinfile data/chain_dense_row_np1/IJ.A.i4f4 -rhsisone \
+ -solver 1 -pmis -interptype 6 -Pmx 4 -rlx 18 -keepT 1 -exec_device -memory_device -use_curand 0 \
+ -mm_vendor 0 -spgemm_binned 1 -spgemm_alg 3 -spgemm_rowest 2 > spgemm.out.5
