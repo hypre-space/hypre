@@ -347,6 +347,38 @@ hypre_GetDeviceLastError(void)
    return hypre_error_flag;
 }
 
+#if defined(HYPRE_USING_HIP)
+/*--------------------------------------------------------------------------
+ * hypre_CheckDeviceWarpSize
+ *
+ * Raises an error if the device warp size differs from HYPRE_WARP_SIZE.
+ * Device kernels assume that both are equal.
+ *--------------------------------------------------------------------------*/
+
+static HYPRE_Int
+hypre_CheckDeviceWarpSize(hypre_int device_id)
+{
+   hypre_int  warp_size = 0;
+   char       msg[256];
+
+   HYPRE_HIP_CALL( hipDeviceGetAttribute(&warp_size, hipDeviceAttributeWarpSize, device_id) );
+
+   if (warp_size != HYPRE_WARP_SIZE)
+   {
+      hypre_sprintf(msg,
+                    "hypre was built for GPU warp size %d, but device %d has warp size %d. "
+                    "Reconfigure with the matching warp size",
+                    (HYPRE_Int) HYPRE_WARP_SIZE, (HYPRE_Int) device_id, (HYPRE_Int) warp_size);
+      hypre_error_w_msg(HYPRE_ERROR_GENERIC, msg);
+
+      /* Error messages may be compiled out, so always print this one */
+      hypre_fprintf(stderr, "hypre error: %s\n", msg);
+   }
+
+   return hypre_error_flag;
+}
+#endif
+
 /******************************************************************************
  *
  * hypre initialization
@@ -371,6 +403,11 @@ HYPRE_DeviceInitialize(void)
    hypre_int device_id;
    hypre_GetDevice(&device_id);
    hypre_SetDevice(device_id, handle);
+
+#if defined(HYPRE_USING_HIP)
+   /* Check if the compile-time warp size matches the device */
+   hypre_CheckDeviceWarpSize(device_id);
+#endif
 
    hypre_GetDeviceMaxShmemSize(device_id, NULL, NULL);
 
