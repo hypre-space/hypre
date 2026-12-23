@@ -349,14 +349,14 @@ hypre_GetDeviceLastError(void)
 
 #if defined(HYPRE_USING_HIP)
 /*--------------------------------------------------------------------------
- * hypre_CheckDeviceWarpSize
+ * hypre_DeviceCheckWarpSize
  *
  * Raises an error if the device warp size differs from HYPRE_WARP_SIZE.
  * Device kernels assume that both are equal.
  *--------------------------------------------------------------------------*/
 
 static HYPRE_Int
-hypre_CheckDeviceWarpSize(hypre_int device_id)
+hypre_DeviceCheckWarpSize(hypre_int device_id)
 {
    hypre_int  warp_size = 0;
    char       msg[256];
@@ -406,7 +406,7 @@ HYPRE_DeviceInitialize(void)
 
 #if defined(HYPRE_USING_HIP)
    /* Check if the compile-time warp size matches the device */
-   hypre_CheckDeviceWarpSize(device_id);
+   hypre_DeviceCheckWarpSize(device_id);
 #endif
 
    hypre_GetDeviceMaxShmemSize(device_id, NULL, NULL);
