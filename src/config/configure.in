@@ -1258,7 +1258,7 @@ dnl ***** CUDA options
 
 AC_ARG_WITH(gpu-warp-size,
 AS_HELP_STRING([--with-gpu-warp-size=WARP_SIZE],
-               [set GPU warp size (default: 32 for CUDA/SYCL, 64 for HIP) @<:@default=auto@:>@]),
+               [set GPU warp size (default: 32 for CUDA/SYCL; for HIP, based on --with-gpu-arch or the detected GPU) @<:@default=auto@:>@]),
 [hypre_warp_size=$withval],
 [hypre_warp_size=auto]
 )
@@ -2448,11 +2448,38 @@ dnl *********************************************************************
 dnl * Set GPU warp size
 dnl *********************************************************************
 
+dnl Classify the HIP architectures requested by the user (space- or comma-separated)
+hypre_hip_cdna=no
+hypre_hip_rdna=no
+if test "x$hypre_using_hip" = "xyes"
+then
+  for gfx_version in `echo "${HYPRE_CUDA_SM}" | tr ',' ' '`
+  do
+    case "$gfx_version" in
+      gfx9* ) hypre_hip_cdna=yes ;;
+      gfx1* ) hypre_hip_rdna=yes ;;
+    esac
+  done
+
+  if test "$hypre_hip_cdna" = "yes" && test "$hypre_hip_rdna" = "yes"
+  then
+    AC_MSG_ERROR([hypre does not support mixing gfx9 (CDNA) and gfx10+ (RDNA) architectures in a single build: ${HYPRE_CUDA_SM}])
+  fi
+fi
+
 if test "x$hypre_warp_size" = "xauto"
 then
   if test "x$hypre_using_cuda" = "xyes" || test "x$hypre_using_sycl" = "xyes"
   then
     hypre_warp_size=32
+  elif test "$hypre_hip_cdna" = "yes"
+  then
+    hypre_warp_size=64
+    AC_MSG_NOTICE([setting GPU warp size to 64 for ${HYPRE_CUDA_SM}])
+  elif test "$hypre_hip_rdna" = "yes"
+  then
+    hypre_warp_size=32
+    AC_MSG_NOTICE([setting GPU warp size to 32 for ${HYPRE_CUDA_SM}])
   elif test "x$hypre_using_hip" = "xyes"
   then
     # Check for CDNA vs RDNA architecture

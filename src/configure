@@ -1721,8 +1721,9 @@ Optional Packages:
   --with-hip              Use HIP for AMD GPUs. (default is NO).
   --with-sycl             Use SYCL for Intel GPUs. (default is NO).
   --with-gpu-warp-size=WARP_SIZE
-                          set GPU warp size (default: 32 for CUDA/SYCL, 64 for
-                          HIP) [default=auto]
+                          set GPU warp size (default: 32 for CUDA/SYCL; for
+                          HIP, based on --with-gpu-arch or the detected GPU)
+                          [default=auto]
   --with-cuda-home=DIR    User specifies CUDA_HOME in DIR.
   --with-gpu-arch=ARG     User specifies NVIDIA GPU architecture that the CUDA
                           files will be compiled for in ARG, where ARG is a
@@ -10662,11 +10663,39 @@ printf "%s\n" "#define HYPRE_LONG_DOUBLE 1" >>confdefs.h
 fi
 
 
+hypre_hip_cdna=no
+hypre_hip_rdna=no
+if test "x$hypre_using_hip" = "xyes"
+then
+  for gfx_version in `echo "${HYPRE_CUDA_SM}" | tr ',' ' '`
+  do
+    case "$gfx_version" in
+      gfx9* ) hypre_hip_cdna=yes ;;
+      gfx1* ) hypre_hip_rdna=yes ;;
+    esac
+  done
+
+  if test "$hypre_hip_cdna" = "yes" && test "$hypre_hip_rdna" = "yes"
+  then
+    as_fn_error $? "hypre does not support mixing gfx9 (CDNA) and gfx10+ (RDNA) architectures in a single build: ${HYPRE_CUDA_SM}" "$LINENO" 5
+  fi
+fi
+
 if test "x$hypre_warp_size" = "xauto"
 then
   if test "x$hypre_using_cuda" = "xyes" || test "x$hypre_using_sycl" = "xyes"
   then
     hypre_warp_size=32
+  elif test "$hypre_hip_cdna" = "yes"
+  then
+    hypre_warp_size=64
+    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: setting GPU warp size to 64 for ${HYPRE_CUDA_SM}" >&5
+printf "%s\n" "$as_me: setting GPU warp size to 64 for ${HYPRE_CUDA_SM}" >&6;}
+  elif test "$hypre_hip_rdna" = "yes"
+  then
+    hypre_warp_size=32
+    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: setting GPU warp size to 32 for ${HYPRE_CUDA_SM}" >&5
+printf "%s\n" "$as_me: setting GPU warp size to 32 for ${HYPRE_CUDA_SM}" >&6;}
   elif test "x$hypre_using_hip" = "xyes"
   then
     # Check for CDNA vs RDNA architecture

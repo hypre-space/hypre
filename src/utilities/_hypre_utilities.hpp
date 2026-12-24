@@ -2960,7 +2960,7 @@ T blockReduceSum(T val)
    __shared__ T shared[HYPRE_WARP_SIZE];
 
    HYPRE_Int lane = threadIdx.x & (warpSize - 1);
-   HYPRE_Int wid  = threadIdx.x >> HYPRE_WARP_BITSHIFT;
+   HYPRE_Int wid  = threadIdx.x / warpSize;
 
    // Each warp performs partial reduction
    val = warpReduceSum(val);
@@ -2975,7 +2975,7 @@ T blockReduceSum(T val)
    __syncthreads();
 
    // read from shared memory only if that warp existed
-   if (threadIdx.x < (blockDim.x >> HYPRE_WARP_BITSHIFT))
+   if (threadIdx.x < (blockDim.x / warpSize))
    {
       val = shared[lane];
    }
