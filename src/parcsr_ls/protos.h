@@ -2240,5 +2240,7 @@ HYPRE_Int hypre_FSAIApply ( void *fsai_vdata, HYPRE_Complex alpha, hypre_ParVect
                             hypre_ParVector *x );
 
 /* par_fsai_device.c */
+#if defined (HYPRE_USING_GPU)
 HYPRE_Int hypre_FSAISetupDevice( void *fsai_vdata, hypre_ParCSRMatrix *A,
                                  hypre_ParVector *f, hypre_ParVector *u );
+#endif
