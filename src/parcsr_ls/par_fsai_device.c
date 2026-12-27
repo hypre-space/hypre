@@ -49,9 +49,11 @@ hypre_GPUKernelBatchedGaussJordanSolve( hypre_DeviceItem  &item,
    HYPRE_Complex    *coef    = (HYPRE_Complex*) (ls_data + batch_dim * (batch_dim + 1));
    HYPRE_Int        *pos     = (HYPRE_Int*) (coef + 2);
 
-   HYPRE_Int         tidx    = threadIdx.x;
-   HYPRE_Int         tidy    = threadIdx.y;
-   HYPRE_Int         btid    = blockIdx.y * gridDim.x + blockIdx.x;
+   HYPRE_Int         tidx    = hypre_gpu_get_threadIdx<0>(item);
+   HYPRE_Int         tidy    = hypre_gpu_get_threadIdx<1>(item);
+   
+   /* get block id: blockIdx.y * gridDim.x + blockIdx.x */
+   HYPRE_Int         btid    = hypre_gpu_get_block_id<2>(item);
 
    HYPRE_Int         i, k;
    HYPRE_Int         posA;
@@ -471,7 +473,7 @@ hypre_GPUKernelFSAITruncateCandidateOrdered( hypre_DeviceItem &item,
          bitmask = hypre_ballot_sync(item, HYPRE_WARP_FULL_MASK, warp_max_val == max_val);
          if (warp_max_val > 0.0)
          {
-            cnt = min(hypre_popc(bitmask), max_nonzeros_row - k);
+            cnt = hypre_min(hypre_popc(bitmask), max_nonzeros_row - k);
 
             for (kk = 0; kk < cnt; kk++)
             {
@@ -596,7 +598,7 @@ hypre_GPUKernelFSAITruncateCandidateUnordered( hypre_DeviceItem &item,
          bitmask = hypre_ballot_sync(item, HYPRE_WARP_FULL_MASK, warp_max_val == max_val);
          if (warp_max_val > 0.0)
          {
-            cnt = min(hypre_popc(bitmask), max_nonzeros_row - k);
+            cnt = hypre_min(hypre_popc(bitmask), max_nonzeros_row - k);
 
             for (kk = 0; kk < cnt; kk++)
             {
