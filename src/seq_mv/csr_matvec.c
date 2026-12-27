@@ -14,6 +14,71 @@
 #include "_hypre_seq_mv.h"
 
 /*--------------------------------------------------------------------------
+ * hypre_csr_matvec_row_multivec
+ *--------------------------------------------------------------------------*/
+
+/* Accumulate y[row, 0:num_vectors] += A[row, :] * x in vector blocks of 4
+ * to reuse A_data/A_j loads while preserving per-vector accumulation order. */
+static inline void
+hypre_csr_matvec_row_multivec( HYPRE_Int            row_start,
+                               HYPRE_Int            row_end,
+                               const HYPRE_Int     *A_j,
+                               const HYPRE_Complex *A_data,
+                               HYPRE_Int            num_vectors,
+                               const HYPRE_Complex *x_data,
+                               HYPRE_Int            idxstride_x,
+                               HYPRE_Int            vecstride_x,
+                               HYPRE_Complex       *y_data,
+                               HYPRE_Int            yidx,
+                               HYPRE_Int            vecstride_y )
+{
+   HYPRE_Int j = 0;
+
+   for (; j + 3 < num_vectors; j += 4)
+   {
+      HYPRE_Complex tmp[4] = {0.0, 0.0, 0.0, 0.0};
+      HYPRE_Int     jvx = j * vecstride_x;
+      HYPRE_Int     jvy = yidx + j * vecstride_y;
+
+      for (HYPRE_Int jj = row_start; jj < row_end; jj++)
+      {
+         HYPRE_Int     xidx = jvx + A_j[jj] * idxstride_x;
+         HYPRE_Complex coef = A_data[jj];
+
+         tmp[0] += coef * x_data[xidx];
+         tmp[1] += coef * x_data[xidx +     vecstride_x];
+         tmp[2] += coef * x_data[xidx + 2 * vecstride_x];
+         tmp[3] += coef * x_data[xidx + 3 * vecstride_x];
+      }
+      y_data[jvy]                   += tmp[0];
+      y_data[jvy +     vecstride_y] += tmp[1];
+      y_data[jvy + 2 * vecstride_y] += tmp[2];
+      y_data[jvy + 3 * vecstride_y] += tmp[3];
+   }
+
+   HYPRE_Int rem = num_vectors - j;
+   if (rem > 0)
+   {
+      HYPRE_Complex tmp[3] = {0.0, 0.0, 0.0};
+      HYPRE_Int     jvx = j * vecstride_x;
+      HYPRE_Int     jvy = yidx + j * vecstride_y;
+
+      for (HYPRE_Int jj = row_start; jj < row_end; jj++)
+      {
+         HYPRE_Int     xidx = jvx + A_j[jj] * idxstride_x;
+         HYPRE_Complex coef = A_data[jj];
+
+         tmp[0] += coef * x_data[xidx];
+         if (rem > 1) { tmp[1] += coef * x_data[xidx +     vecstride_x]; }
+         if (rem > 2) { tmp[2] += coef * x_data[xidx + 2 * vecstride_x]; }
+      }
+      y_data[jvy] += tmp[0];
+      if (rem > 1) { y_data[jvy +     vecstride_y] += tmp[1]; }
+      if (rem > 2) { y_data[jvy + 2 * vecstride_y] += tmp[2]; }
+   }
+}
+
+/*--------------------------------------------------------------------------
  * hypre_CSRMatrixMatvec
  *--------------------------------------------------------------------------*/
 
@@ -249,20 +314,14 @@ hypre_CSRMatrixMatvecOutOfPlaceHost( HYPRE_Complex    alpha,
 
             default:
 #ifdef HYPRE_USING_OPENMP
-               #pragma omp parallel for private(i,j,jj,m,tempx) HYPRE_SMP_SCHEDULE
+               #pragma omp parallel for private(i,m) HYPRE_SMP_SCHEDULE
 #endif
                for (i = 0; i < num_rownnz; i++)
                {
                   m = A_rownnz[i];
-                  for (j = 0; j < num_vectors; j++)
-                  {
-                     tempx = 0.0;
-                     for (jj = A_i[m]; jj < A_i[m + 1]; jj++)
-                     {
-                        tempx += A_data[jj] * x_data[j * vecstride_x + A_j[jj] * idxstride_x];
-                     }
-                     y_data[j * vecstride_y + m * idxstride_y] += tempx;
-                  }
+                  hypre_csr_matvec_row_multivec(A_i[m], A_i[m + 1], A_j, A_data, num_vectors,
+                                                x_data, idxstride_x, vecstride_x,
+                                                y_data, m * idxstride_y, vecstride_y);
                }
                break;
          } /* switch (num_vectors) */
@@ -345,19 +404,13 @@ hypre_CSRMatrixMatvecOutOfPlaceHost( HYPRE_Complex    alpha,
 
             default:
 #ifdef HYPRE_USING_OPENMP
-               #pragma omp parallel for private(i,j,jj,tempx) HYPRE_SMP_SCHEDULE
+               #pragma omp parallel for private(i) HYPRE_SMP_SCHEDULE
 #endif
                for (i = 0; i < num_rows; i++)
                {
-                  for (j = 0; j < num_vectors; ++j)
-                  {
-                     tempx = 0.0;
-                     for (jj = A_i[i]; jj < A_i[i + 1]; jj++)
-                     {
-                        tempx += A_data[jj] * x_data[j * vecstride_x + A_j[jj] * idxstride_x];
-                     }
-                     y_data[j * vecstride_y + i * idxstride_y] += tempx;
-                  }
+                  hypre_csr_matvec_row_multivec(A_i[i], A_i[i + 1], A_j, A_data, num_vectors,
+                                                x_data, idxstride_x, vecstride_x,
+                                                y_data, i * idxstride_y, vecstride_y);
                }
                break;
          } /* switch (num_vectors) */
