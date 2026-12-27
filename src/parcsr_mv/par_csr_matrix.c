@@ -2478,6 +2478,14 @@ hypre_ParCSRMatrixToCSRMatrixAll_v2( hypre_ParCSRMatrix   *par_matrix,
       return NULL;
    }
 
+   /* No exchange is needed on one rank. The sequential MPI stubs cannot
+    * implement the nonblocking sends to self used by DataExchangeList. */
+   if (num_procs == 1)
+   {
+      return (num_rows) ? hypre_CSRMatrixClone_v2(hypre_ParCSRMatrixDiag(par_matrix), 1,
+                                                  memory_location) : NULL;
+   }
+
    /* Clone input matrix to host memory */
    par_temp = hypre_ParCSRMatrixClone_v2(par_matrix, 1, HYPRE_MEMORY_HOST);
 
