@@ -248,7 +248,7 @@ typedef struct
 
    /* store matrix, vector and communication info for Gaussian elimination */
    HYPRE_MemoryLocation ge_memory_location;
-   HYPRE_Int   gs_setup;
+   HYPRE_Int   gs_setup;  /* 0: uninitialized, 1: ready, negative: setup failure */
    HYPRE_Int  *comm_info;
    HYPRE_Int  *A_piv;
    HYPRE_Real *A_mat;
@@ -522,6 +522,9 @@ typedef struct
 #define hypre_ParAMGDataRedundant(amg_data) ((amg_data)->redundant)
 #define hypre_ParAMGDataParticipate(amg_data) ((amg_data)->participate)
 
+/* MPI_MIN gives a general failure precedence over a recoverable zero pivot. */
+#define HYPRE_GE_SETUP_FAILED (-2)
+#define HYPRE_GE_ZERO_PIVOT   (-1)
 #define hypre_ParAMGDataGSSetup(amg_data) ((amg_data)->gs_setup)
 #define hypre_ParAMGDataGEMemoryLocation(amg_data) ((amg_data)->ge_memory_location)
 #define hypre_ParAMGDataAMat(amg_data) ((amg_data)->A_mat)
