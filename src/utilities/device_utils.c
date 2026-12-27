@@ -132,6 +132,14 @@ hypre_DeviceDataDestroy(hypre_DeviceData *data)
 #if defined(HYPRE_USING_CUSPARSE)
       HYPRE_CUSPARSE_CALL( cusparseDestroy(data->cusparse_handle) );
 #elif defined(HYPRE_USING_ROCSPARSE)
+#if ROCSPARSE_VERSION >= 400200
+      if (data->csrsv_buffer)
+      {
+         hipStream_t stream;
+         HYPRE_ROCSPARSE_CALL( rocsparse_get_stream(data->cusparse_handle, &stream) );
+         HYPRE_HIP_CALL( hipFreeAsync(data->csrsv_buffer, stream) );
+      }
+#endif
       HYPRE_ROCSPARSE_CALL( rocsparse_destroy_handle(data->cusparse_handle) );
 #endif
    }

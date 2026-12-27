@@ -882,6 +882,10 @@ struct hypre_DeviceData
 #if defined(HYPRE_USING_CUSPARSE) || defined(HYPRE_USING_ROCSPARSE)
    hypre_DeviceSparseLibHandle       cusparse_handle;
 #endif
+#if defined(HYPRE_USING_ROCSPARSE) && ROCSPARSE_VERSION >= 400200
+   void                             *csrsv_buffer;
+   size_t                            csrsv_buffer_size;
+#endif
 
 #if defined(HYPRE_USING_CUSOLVER) || defined(HYPRE_USING_ROCSOLVER)
    vendorSolverHandle_t              vendor_solver_handle;

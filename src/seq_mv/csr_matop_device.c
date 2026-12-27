@@ -3911,14 +3911,16 @@ hypre_CSRMatrixTriLowerUpperSolveRocsparse(char              uplo,
    HYPRE_Int           *A_sj;
    HYPRE_Complex       *A_ma;
 
-   rocsparse_status     status;
-   rocsparse_diag_type  diag_type     = unit_diag ? rocsparse_diag_type_unit :
+   rocsparse_diag_type  diag_type     = (unit_diag) ? rocsparse_diag_type_unit :
                                         rocsparse_diag_type_non_unit;
+   rocsparse_fill_mode  fill_mode     = (uplo == 'L') ? rocsparse_fill_mode_lower :
+                                        rocsparse_fill_mode_upper;
    HYPRE_Complex        alpha         = 1.0;
-   hypre_int            structural_zero;
-   size_t               buffer_size;
-   char                *buffer;
-   char                 msg[256];
+   rocsparse_mat_info   info;
+   HYPRE_Int           *analyzed;
+#if ROCSPARSE_VERSION >= 400200
+   hypre_DeviceData    *device_data   = hypre_HandleDeviceData(hypre_handle());
+#endif
 
    /* rocSPARSE requires sorted rows. Sort and save in CSR's (sj, sa) */
    hypre_CSRMatrixSortRowOutOfPlace(A);
@@ -3948,124 +3950,91 @@ hypre_CSRMatrixTriLowerUpperSolveRocsparse(char              uplo,
    }
 
    /* Analysis and Solve */
-   buffer = hypre_CsrsvDataBuffer(csrsv_data);
-   A_ma   = hypre_CsrsvDataMatData(csrsv_data);
-   A_sj   = hypre_CSRMatrixSortedJ(A);
+   A_ma = hypre_CsrsvDataMatData(csrsv_data);
+   A_sj = hypre_CSRMatrixSortedJ(A);
 
-   /* Set matrix diagonal type */
+   info     = (uplo == 'L') ? hypre_CsrsvDataInfoL(csrsv_data) : hypre_CsrsvDataInfoU(csrsv_data);
+   analyzed = (uplo == 'L') ? &hypre_CsrsvDataAnalyzedL(csrsv_data) :
+              &hypre_CsrsvDataAnalyzedU(csrsv_data);
+
    HYPRE_ROCSPARSE_CALL( rocsparse_set_mat_diag_type(descr, diag_type) );
+   HYPRE_ROCSPARSE_CALL( rocsparse_set_mat_fill_mode(descr, fill_mode) );
 
-   if (uplo == 'L')
+#if ROCSPARSE_VERSION >= 400200
+   void *buffer = device_data->csrsv_buffer;
+#else
+   char *buffer = hypre_CsrsvDataBuffer(csrsv_data);
+#endif
+
+   if (!*analyzed)
    {
-      HYPRE_ROCSPARSE_CALL( rocsparse_set_mat_fill_mode(descr, rocsparse_fill_mode_lower) );
+      size_t buffer_size;
+      HYPRE_ROCSPARSE_CALL( hypre_rocsparse_csrsv_buffer_size(handle, rocsparse_operation_none,
+                                                              num_rows, num_nonzeros, descr,
+                                                              A_ma, A_i, A_sj, info,
+                                                              &buffer_size) );
 
-      /* TODO (VPM): move the following block to hypre_CSRMatrixTriSetupRocsparse */
-      if (!hypre_CsrsvDataAnalyzedL(csrsv_data))
+#if ROCSPARSE_VERSION >= 400200
+      /* rocSPARSE 4.2 allocates triangular row maps from the HIP stream pool.
+       * On gfx1100, we observed zeroed row maps after the pool emptied between
+       * matrix rebuilds. Share the workspace on the handle's stream and grow
+       * it before freeing the old buffer. Each factor keeps its own analysis. */
+      if (buffer_size > device_data->csrsv_buffer_size)
       {
-         HYPRE_ROCSPARSE_CALL( hypre_rocsparse_csrsv_buffer_size(handle,
-                                                                 rocsparse_operation_none,
-                                                                 num_rows, num_nonzeros, descr,
-                                                                 A_ma, A_i, A_sj,
-                                                                 hypre_CsrsvDataInfoL(csrsv_data),
-                                                                 &buffer_size) );
-
-         if (hypre_CsrsvDataBufferSize(csrsv_data) < (HYPRE_Int) buffer_size)
+         hipStream_t stream;
+         HYPRE_ROCSPARSE_CALL( rocsparse_get_stream(handle, &stream) );
+         hipError_t hip_status = hipMallocAsync(&buffer, buffer_size, stream);
+         if (hip_status != hipSuccess)
          {
-            buffer = hypre_TReAlloc_v2(hypre_CsrsvDataBuffer(csrsv_data),
-                                       char, hypre_CsrsvDataBufferSize(csrsv_data),
-                                       char, buffer_size,
-                                       HYPRE_MEMORY_DEVICE);
-
-            hypre_CsrsvDataBuffer(csrsv_data)     = buffer;
-            hypre_CsrsvDataBufferSize(csrsv_data) = buffer_size;
+            hypre_error_w_msg(HYPRE_ERROR_MEMORY, hipGetErrorString(hip_status));
+            return hypre_error_flag;
          }
 
-         HYPRE_ROCSPARSE_CALL( hypre_rocsparse_csrsv_analysis(handle, rocsparse_operation_none,
-                                                              num_rows, num_nonzeros, descr,
-                                                              A_ma, A_i, A_sj,
-                                                              hypre_CsrsvDataInfoL(csrsv_data),
-                                                              rocsparse_analysis_policy_reuse,
-                                                              rocsparse_solve_policy_auto,
-                                                              buffer) );
-
-         /* An implicit unit diagonal has no zero pivot, including when
-          * diagonal entries are absent from the stored lower factor. */
-         status = unit_diag ? rocsparse_status_success :
-                  rocsparse_csrsv_zero_pivot(handle, descr,
-                                             hypre_CsrsvDataInfoL(csrsv_data),
-                                             &structural_zero);
-         if (rocsparse_status_zero_pivot == status)
+         if (device_data->csrsv_buffer)
          {
+            HYPRE_HIP_CALL( hipFreeAsync(device_data->csrsv_buffer, stream) );
+         }
+         device_data->csrsv_buffer      = buffer;
+         device_data->csrsv_buffer_size = buffer_size;
+      }
+#else
+      if (hypre_CsrsvDataBufferSize(csrsv_data) < (HYPRE_Int) buffer_size)
+      {
+         buffer = hypre_TReAlloc_v2(buffer, char, hypre_CsrsvDataBufferSize(csrsv_data),
+                                    char, buffer_size, HYPRE_MEMORY_DEVICE);
+         hypre_CsrsvDataBuffer(csrsv_data)     = buffer;
+         hypre_CsrsvDataBufferSize(csrsv_data) = (HYPRE_Int) buffer_size;
+      }
+#endif
+
+      HYPRE_ROCSPARSE_CALL( hypre_rocsparse_csrsv_analysis(handle, rocsparse_operation_none,
+                                                           num_rows, num_nonzeros, descr,
+                                                           A_ma, A_i, A_sj, info,
+                                                           rocsparse_analysis_policy_reuse,
+                                                           rocsparse_solve_policy_auto, buffer) );
+
+      /* A unit diagonal need not have stored entries. */
+      if (!unit_diag)
+      {
+         hypre_int structural_zero;
+         rocsparse_status status = rocsparse_csrsv_zero_pivot(handle, descr, info,
+                                                              &structural_zero);
+         if (status == rocsparse_status_zero_pivot)
+         {
+            char msg[256];
             hypre_sprintf(msg,
                           "hypre_CSRMatrixTriLowerUpperSolveRocsparse A(%d,%d) is missing\n",
                           structural_zero, structural_zero);
-            hypre_error_w_msg(1, msg);
+            hypre_error_w_msg(HYPRE_ERROR_GENERIC, msg);
          }
-         hypre_CsrsvDataAnalyzedL(csrsv_data) = 1;
       }
-
-      HYPRE_ROCSPARSE_CALL( hypre_rocsparse_csrsv_solve(handle, rocsparse_operation_none,
-                                                        num_rows, num_nonzeros, &alpha,
-                                                        descr, A_ma, A_i, A_sj,
-                                                        hypre_CsrsvDataInfoL(csrsv_data),
-                                                        f_data, u_data,
-                                                        rocsparse_solve_policy_auto,
-                                                        buffer) );
+      *analyzed = 1;
    }
-   else
-   {
-      HYPRE_ROCSPARSE_CALL( rocsparse_set_mat_fill_mode(descr, rocsparse_fill_mode_upper) );
 
-      /* TODO (VPM): move the following block to hypre_CSRMatrixTriSetupRocsparse */
-      if (!hypre_CsrsvDataAnalyzedU(csrsv_data))
-      {
-         HYPRE_ROCSPARSE_CALL( hypre_rocsparse_csrsv_buffer_size(handle,
-                                                                 rocsparse_operation_none,
-                                                                 num_rows, num_nonzeros, descr,
-                                                                 A_ma, A_i, A_sj,
-                                                                 hypre_CsrsvDataInfoU(csrsv_data),
-                                                                 &buffer_size) );
-
-         if (hypre_CsrsvDataBufferSize(csrsv_data) < (HYPRE_Int) buffer_size)
-         {
-            buffer = hypre_TReAlloc_v2(hypre_CsrsvDataBuffer(csrsv_data),
-                                       char, hypre_CsrsvDataBufferSize(csrsv_data),
-                                       char, buffer_size,
-                                       HYPRE_MEMORY_DEVICE);
-
-            hypre_CsrsvDataBuffer(csrsv_data) = buffer;
-            hypre_CsrsvDataBufferSize(csrsv_data) = buffer_size;
-         }
-
-         HYPRE_ROCSPARSE_CALL( hypre_rocsparse_csrsv_analysis(handle, rocsparse_operation_none,
-                                                              num_rows, num_nonzeros, descr,
-                                                              A_ma, A_i, A_sj,
-                                                              hypre_CsrsvDataInfoU(csrsv_data),
-                                                              rocsparse_analysis_policy_reuse,
-                                                              rocsparse_solve_policy_auto,
-                                                              buffer) );
-
-         status = rocsparse_csrsv_zero_pivot(handle, descr,
-                                             hypre_CsrsvDataInfoU(csrsv_data),
-                                             &structural_zero);
-         if (rocsparse_status_zero_pivot == status)
-         {
-            hypre_sprintf(msg,
-                          "hypre_CSRMatrixTriLowerUpperSolveRocsparse A(%d,%d) is missing\n",
-                          structural_zero, structural_zero);
-            hypre_error_w_msg(1, msg);
-         }
-         hypre_CsrsvDataAnalyzedU(csrsv_data) = 1;
-      }
-
-      HYPRE_ROCSPARSE_CALL( hypre_rocsparse_csrsv_solve(handle, rocsparse_operation_none,
-                                                        num_rows, num_nonzeros, &alpha, descr,
-                                                        A_ma, A_i, A_sj,
-                                                        hypre_CsrsvDataInfoU(csrsv_data),
-                                                        f_data, u_data,
-                                                        rocsparse_solve_policy_auto,
-                                                        buffer) );
-   }
+   HYPRE_ROCSPARSE_CALL( hypre_rocsparse_csrsv_solve(handle, rocsparse_operation_none,
+                                                     num_rows, num_nonzeros, &alpha, descr,
+                                                     A_ma, A_i, A_sj, info, f_data, u_data,
+                                                     rocsparse_solve_policy_auto, buffer) );
 
    return hypre_error_flag;
 }
