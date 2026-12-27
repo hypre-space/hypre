@@ -69,19 +69,14 @@ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/TEST_sstruct/sstruct.in.default
 # Keep regression scripts, fixtures, and all generated test output in the build
 # tree. runtest.sh executes jobs beside the selected .sh file; passing source
 # paths writes into the checkout and makes independent backend runs collide.
-file(COPY
-  ${CMAKE_CURRENT_SOURCE_DIR}/runtest.sh
-  ${CMAKE_CURRENT_SOURCE_DIR}/runcheck.sh
-  ${CMAKE_CURRENT_SOURCE_DIR}/checktest.sh
-  ${CMAKE_CURRENT_SOURCE_DIR}/cleantest.sh
-  ${CMAKE_CURRENT_SOURCE_DIR}/TEST_ij
-  ${CMAKE_CURRENT_SOURCE_DIR}/TEST_struct
-  ${CMAKE_CURRENT_SOURCE_DIR}/TEST_sstruct
-  ${CMAKE_CURRENT_SOURCE_DIR}/TEST_unit
-  DESTINATION ${CMAKE_CURRENT_BINARY_DIR}
-  PATTERN "*.err*" EXCLUDE
-  PATTERN "*.out*" EXCLUDE
+# The copy is made at configure time and refreshed before every test run below,
+# so that edited scripts, jobs, and saved outputs are used without reconfiguring.
+set(HYPRE_COPY_TEST_FILES
+  ${CMAKE_COMMAND}
+  "-DDST_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+  -P "${CMAKE_CURRENT_SOURCE_DIR}/CopyTestFiles.cmake"
 )
+execute_process(COMMAND ${HYPRE_COPY_TEST_FILES} COMMAND_ERROR_IS_FATAL ANY)
 
 # Add check target
 find_program(BASH_PROGRAM bash)
@@ -120,6 +115,7 @@ endif ()
 
 # Add checkpar target for parallel testing
 add_custom_target(checkpar
+  COMMAND ${HYPRE_COPY_TEST_FILES}
   COMMAND ${CMAKE_COMMAND} -E echo "Checking the library..."
 
   COMMAND ${CMAKE_COMMAND} -E echo_append "Testing IJ... "
@@ -150,7 +146,7 @@ add_custom_target(checkpar
   COMMAND echo ""
 
   WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-  DEPENDS ${TEST_SRCS}
+  DEPENDS ij struct sstruct
   COMMENT "Running parallel tests"
   VERBATIM
 )
@@ -158,6 +154,11 @@ add_custom_target(checkpar
 # Add CTest support
 if(BUILD_TESTING)
   message(STATUS "Building tests with CTest support")
+
+  # Refresh the copied test files before the regression tests below, since
+  # ctest does not run a build.
+  add_test(NAME test_copy_files COMMAND ${HYPRE_COPY_TEST_FILES})
+  set_tests_properties(test_copy_files PROPERTIES FIXTURES_SETUP hypre_test_files)
 
   # Legacy checktest/cleantest scan every suite in this workspace. Serialize
   # these four tests so one suite cannot clean another suite's active outputs.
@@ -228,10 +229,13 @@ if(BUILD_TESTING)
     FAIL_REGULAR_EXPRESSION "Failed"
     RUN_SERIAL TRUE
   )
+  set_tests_properties(test_ij_solvers test_struct_solvers test_sstruct_solvers test_unit
+    PROPERTIES FIXTURES_REQUIRED hypre_test_files)
 endif()
 
 # Add unit_tests make target for convenience
 add_custom_target(unit_tests
+  COMMAND ${HYPRE_COPY_TEST_FILES}
   COMMAND ${CMAKE_COMMAND} -E echo "Running unit tests..."
   COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_BINARY_DIR}/runtest.sh
           -atol ${HYPRE_CHECK_TOL}
