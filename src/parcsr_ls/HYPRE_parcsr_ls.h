@@ -4933,15 +4933,15 @@ HYPRE_Int HYPRE_MGRBuildAff(HYPRE_ParCSRMatrix A,
                             HYPRE_ParCSRMatrix *A_ff);
 
 /**
- * (Optional) Set the coarse grid solver.
- * Currently uses BoomerAMG.
- * The default, if not set, is BoomerAMG with default options.
- * Passing a NULL coarse solver restores the default BoomerAMG. This also
- * replaces the PCD coarse solver set by \e HYPRE_MGRPCDSetOperators.
+ * (Optional) Set a caller-owned coarse grid solver. The solver must embed
+ * hypre_Solver as its first member and have both setup and solve functions.
+ * Passing a NULL solver restores the default BoomerAMG solver and ignores
+ * the two functions. Either choice replaces an active PCD coarse solver.
+ * Call \e HYPRE_MGRSetup after changing the coarse solver.
  *
  * @param solver [IN] MGR solver/preconditioner object
- * @param coarse_grid_solver_solve [IN] solve routine for BoomerAMG
- * @param coarse_grid_solver_setup [IN] setup routine for BoomerAMG
+ * @param coarse_grid_solver_solve [IN] coarse solve routine
+ * @param coarse_grid_solver_setup [IN] coarse setup routine
  * @param coarse_grid_solver [IN] coarse grid solver object
  **/
 HYPRE_Int HYPRE_MGRSetCoarseSolver(HYPRE_Solver             solver,
@@ -5166,10 +5166,15 @@ HYPRE_MGRSetGlobalSmootherAtLevel( HYPRE_Solver  solver,
  * must match the communicator, row and column partitions, and memory
  * location of MGR's coarse grid matrix.
  * Setup rebuilds internally owned components even when matrix addresses are
- * unchanged. Passing all three operators as NULL disables PCD and restores
- * the default coarse solver. Injected solvers and options are retained.
- * Setting a coarse solver with \e HYPRE_MGRSetCoarseSolver afterwards
- * replaces PCD; call this function again to reinstall it.
+ * unchanged. Passing three NULL operators removes an active PCD solver
+ * and restores the default coarse solver. Injected solvers and options
+ * are retained. Calling \e HYPRE_MGRSetCoarseSolver replaces PCD. Call
+ * this function again to reinstall it.
+ *
+ * After changing PCD operators, solvers, or the mass inverse type, MGR solve
+ * returns an error until the next successful \e HYPRE_MGRSetup.
+ * With a single MGR level (no coarsening), MGR applies PCD once, ignoring
+ * the initial guess, maximum iteration count, and tolerance.
  *
  * @param solver [IN] MGR solver/preconditioner object.
  * @param Fp [IN] pressure convection-diffusion matrix
@@ -5186,11 +5191,16 @@ HYPRE_Int HYPRE_MGRPCDSetOperators( HYPRE_Solver solver,
  * (Optional) Set a caller-owned solver for the pressure Laplacian
  * (\f$A_p\f$) solves of the PCD coarse grid correction. When not set,
  * the default is one BoomerAMG V-cycle with a pivoted coarse solve.
- * Injected solvers must embed hypre_Solver as their first member. Their setup
- * callback is called at every MGR setup; hierarchy reuse is controlled by the
- * injected solver's own options. For an injected BoomerAMG solver and unchanged
- * Ap, call HYPRE_BoomerAMGSetSetupType(ap_solver, 0) after its first successful
- * setup to retain the hierarchy across MGR setups. Restore setup type 1 before
+ * On an exactly zero pivot, the internal solver retries with BoomerAMG's
+ * default coarse solve, which skips zero pivots. Roundoff can leave a small
+ * nonzero pivot. For a pure-Neumann Ap, fix one pressure value or supply
+ * a solver suited to singular systems.
+ *
+ * Injected solvers must embed hypre_Solver as their first member and provide
+ * setup and solve callbacks. They control their own setup reuse. For an
+ * injected BoomerAMG solver with unchanged Ap, call
+ * HYPRE_BoomerAMGSetSetupType(ap_solver, 0) after the first successful setup
+ * to retain the hierarchy across MGR setups. Restore setup type 1 before
  * setting up a changed Ap. The internal default Ap solver is rebuilt each time.
  * Passing NULL restores the internal default at the next setup.
  *
@@ -5251,8 +5261,9 @@ HYPRE_MGRGetNumIterations( HYPRE_Solver solver,
 
 /**
  * (Optional) Return the relative residual for the coarse level system.
- * For a non-AMG coarse solver, this is computed only when MGR solve printing,
- * coarse solver printing, or logging is enabled; it is zero otherwise.
+ * With a single MGR level this is the final relative residual norm.
+ * In a multilevel cycle with a non-AMG coarse solver, the factor is zero
+ * unless MGR solve printing, coarse solver printing, or logging is enabled.
  **/
 HYPRE_Int
 HYPRE_MGRGetCoarseGridConvergenceFactor( HYPRE_Solver solver,

@@ -224,17 +224,20 @@ typedef struct
    hypre_MGRPCDData     *pcd_data;
 } hypre_ParMGRData;
 
-/* Whether the installed coarse solver is BoomerAMG. MGR's own setup callback is
- * checked, so that the user's solver object is never dereferenced. Both the
- * internal and the public setup routines are recognized. */
+/* In mixed precision the callback supplied to MGR may be a dispatcher.
+ * The solver object's own setup callback identifies BoomerAMG at this precision. */
 static inline HYPRE_Int
 hypre_MGRCoarseGridSolverIsAMG(const hypre_ParMGRData *mgr_data)
 {
-   HYPRE_PtrToSolverFcn setup = (HYPRE_PtrToSolverFcn) mgr_data->coarse_grid_solver_setup;
+   const hypre_Solver *base = (const hypre_Solver *) mgr_data->coarse_grid_solver;
 
-   return mgr_data->coarse_grid_solver &&
-          (setup == (HYPRE_PtrToSolverFcn) hypre_BoomerAMGSetup ||
-           setup == (HYPRE_PtrToSolverFcn) HYPRE_BoomerAMGSetup);
+   return base && hypre_SolverSetup(base) == (HYPRE_PtrToSolverFcn) HYPRE_BoomerAMGSetup;
+}
+
+static inline HYPRE_Int
+hypre_MGRCoarseGridSolverIsPCD(const hypre_ParMGRData *mgr_data)
+{
+   return mgr_data->coarse_grid_solver == (HYPRE_Solver) mgr_data->pcd_data;
 }
 
 /*--------------------------------------------------------------------------

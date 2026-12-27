@@ -344,7 +344,7 @@ hypre_MGRSetupStats(void *mgr_vdata)
    {
       /* A non-AMG coarse solver still contributes its coarse operator. */
       num_sublevels_amg[coarsest_mgr_level] = 1;
-      coarse_solver_label = (void *) coarse_solver == (void *) mgr_data->pcd_data ?
+      coarse_solver_label = (hypre_MGRCoarseGridSolverIsPCD(mgr_data)) ?
                             "\t( PCD )" : "\t( coarse solver )";
    }
    num_levels_total = num_levels_mgr + num_sublevels_amg[coarsest_mgr_level];
@@ -407,13 +407,23 @@ hypre_MGRSetupStats(void *mgr_vdata)
          hypre_printf(" coarse solver levels = %d\n", num_sublevels_amg[coarsest_mgr_level]);
       }
       hypre_printf("      Total num levels = %d\n\n", num_levels_total);
-      if ((void *) coarse_solver == (void *) mgr_data->pcd_data)
+      if (hypre_MGRCoarseGridSolverIsPCD(mgr_data))
       {
          hypre_MGRPCDData *pcd = mgr_data->pcd_data;
+         const char       *ap_label;
+
+         /* A failed PCD setup can return before the default Ap AMG is created */
+         if (!pcd->ap_solver)
+         {
+            ap_label = "internal AMG (not built)";
+         }
+         else
+         {
+            ap_label = (pcd->ap_solver_owned) ? "internal AMG" : "injected";
+         }
          hypre_printf(" PCD: Schur sign = %d, apply order = %d, Ap solver = %s, Mp inverse = %s\n\n",
-                      pcd->schur_sign, pcd->apply_order,
-                      pcd->ap_solver_owned ? "internal AMG" : "injected",
-                      pcd->mp_solver ? "injected" : (pcd->mass_inv_type ? "diagonal" : "lumped"));
+                      pcd->schur_sign, pcd->apply_order, ap_label,
+                      (pcd->mp_solver) ? "injected" : ((pcd->mass_inv_type) ? "diagonal" : "lumped"));
       }
 
       divisors[0] = 83 + max_length;

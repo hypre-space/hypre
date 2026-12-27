@@ -182,6 +182,7 @@ hypre_MGRReleaseCoarseGridSolver( void *mgr_vdata )
       (mgr_data -> coarse_grid_solver) = NULL;
    }
 
+   hypre_SolverResetIsSetup(&mgr_data->base);
    (mgr_data -> use_default_cgrid_solver) = 1;
    (mgr_data -> coarse_grid_solver_owner) = HYPRE_MGR_SOLVER_OWNER_NONE;
    (mgr_data -> coarse_grid_solver_setup) = NULL;
@@ -2794,9 +2795,20 @@ hypre_MGRSetCoarseSolver( void        *mgr_vdata,
 {
    hypre_ParMGRData *mgr_data = (hypre_ParMGRData*) mgr_vdata;
 
-   /* Releasing restores the default coarse solver */
+   if (!mgr_data)
+   {
+      hypre_error_in_arg(1);
+      return hypre_error_flag;
+   }
+   if (coarse_grid_solver && (!coarse_grid_solver_solve || !coarse_grid_solver_setup))
+   {
+      hypre_error_in_arg(((!coarse_grid_solver_solve) ? 2 : 3));
+      return hypre_error_flag;
+   }
+
+   /* A NULL solver restores the default, regardless of the callbacks. */
    hypre_MGRReleaseCoarseGridSolver(mgr_data);
-   if (coarse_grid_solver || coarse_grid_solver_setup || coarse_grid_solver_solve)
+   if (coarse_grid_solver)
    {
       (mgr_data -> coarse_grid_solver_solve) = coarse_grid_solver_solve;
       (mgr_data -> coarse_grid_solver_setup) = coarse_grid_solver_setup;

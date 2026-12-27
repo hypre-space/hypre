@@ -15,9 +15,10 @@
 #include "par_amg.h"
 
 /*--------------------------------------------------------------------------
- * Whether to measure the residual of a non-AMG coarse solver, which does not
- * report it. This costs a matvec and reductions, so it is done only when the
- * result is used for printing or logging.
+ * Whether to measure the residual of a non-AMG coarse solver inside the MGR
+ * cycle, where it does not affect the result. This costs a matvec and
+ * reductions, so it is done only when the result is used for printing or
+ * logging.
  *--------------------------------------------------------------------------*/
 
 static HYPRE_Int
@@ -38,7 +39,8 @@ hypre_MGRCoarseRelResidualNorm( hypre_ParCSRMatrix *A,
                                 hypre_ParVector    *u,
                                 hypre_ParVector    *work )
 {
-   hypre_ParVector *r = work ? work : hypre_ParVectorCloneDeep_v2(f, hypre_ParVectorMemoryLocation(f));
+   hypre_ParVector *r = (work) ? work : hypre_ParVectorCloneDeep_v2(f,
+                                                                    hypre_ParVectorMemoryLocation(f));
    HYPRE_Real       rhs_norm = hypre_sqrt(hypre_ParVectorInnerProd(f, f));
    HYPRE_Real       resnorm;
 
@@ -49,7 +51,7 @@ hypre_MGRCoarseRelResidualNorm( hypre_ParCSRMatrix *A,
       hypre_ParVectorDestroy(r);
    }
 
-   return rhs_norm > 0.0 ? resnorm / rhs_norm : resnorm;
+   return (rhs_norm > 0.0) ? resnorm / rhs_norm : resnorm;
 }
 
 /*--------------------------------------------------------------------
@@ -95,6 +97,13 @@ hypre_MGRSolve( void               *mgr_vdata,
    HYPRE_Int            (*coarse_grid_solver_solve)(void*, void*, void*,
                                                     void*) = (mgr_data -> coarse_grid_solver_solve);
 
+   /* Replacing or reconfiguring the coarse solver invalidates setup. */
+   if (!hypre_SolverSetupIsDone(&mgr_data->base))
+   {
+      hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Call HYPRE_MGRSetup before HYPRE_MGRSolve!");
+      return hypre_error_flag;
+   }
+
    HYPRE_ANNOTATE_FUNC_BEGIN;
    if (logging > 1)
    {
@@ -106,7 +115,7 @@ hypre_MGRSolve( void               *mgr_vdata,
 
    if ((mgr_data -> num_coarse_levels) == 0)
    {
-      /* Apply the installed coarse solver, including non-AMG solvers. */
+      /* With no reduction, the coarse solver supplies the entire solution. */
       coarse_grid_solver_solve(cg_solver, A, f, u);
       if (hypre_MGRCoarseGridSolverIsAMG(mgr_data))
       {
@@ -115,9 +124,11 @@ hypre_MGRSolve( void               *mgr_vdata,
       }
       else
       {
+         /* Report the actual residual even when diagnostics are disabled. */
+         hypre_ParVector *work = (hypre_MGRCoarseGridSolverIsPCD(mgr_data)) ?
+                                 mgr_data->pcd_data->w_work : NULL;
          iter = 1;
-         rel_resnorm = hypre_MGRCoarseResidualNeeded(mgr_data) ?
-                       hypre_MGRCoarseRelResidualNorm(A, f, u, NULL) : 0.0;
+         rel_resnorm = hypre_MGRCoarseRelResidualNorm(A, f, u, work);
       }
       mgr_data->cg_convergence_factor = rel_resnorm;
       (mgr_data -> num_iterations) = iter;
@@ -1037,8 +1048,12 @@ hypre_MGRCycle( void              *mgr_vdata,
                hypre_MGRCoarseRelResidualNorm(RAP, F_array[level], U_array[level], Vtemp);
          }
 
-         /* Error checking */
-         if (HYPRE_GetError())
+         /* PCD sub-solvers agree on failures before leaving the coarse grid. */
+         if (HYPRE_GetError() && hypre_MGRCoarseGridSolverIsPCD(mgr_data))
+         {
+            not_done = 0;
+         }
+         else if (HYPRE_GetError())
          {
             hypre_sprintf(msg, "[%d]: Error from MGR's coarsest level solver (level %d)\n",
                           my_id, level);
