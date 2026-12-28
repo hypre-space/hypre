@@ -123,8 +123,8 @@ hypre_GaussElimSetupDevice(hypre_ParAMGData *amg_data,
    }
    else if (ierr > 0)
    {
-      /* The host wrapper reports the factorization outcome on every rank. */
-      hypre_ParAMGDataGSSetup(amg_data) = HYPRE_GE_ZERO_PIVOT;
+      hypre_sprintf(msg, "Found that U(%d, %d) = 0", ierr, ierr);
+      hypre_error_w_msg(HYPRE_ERROR_GENERIC, msg);
       return hypre_error_flag;
    }
 

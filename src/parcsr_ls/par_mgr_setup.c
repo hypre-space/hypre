@@ -1596,7 +1596,7 @@ hypre_MGRSetup( void               *mgr_vdata,
             hypre_GaussElimSetup(GSElimData[i], i, Frelax_type[i]);
 
             /* Fallback to Jacobi when Gaussian Elim. is not successful */
-            if (hypre_ParAMGDataGSSetup(GSElimData[i]) < 0)
+            if (HYPRE_GetGlobalError(hypre_ParCSRMatrixComm(A_array[i])))
             {
                hypre_MGRDestroyGSElimData((mgr_data -> GSElimData)[i]);
                (mgr_data -> GSElimData)[i] = NULL;

@@ -10,9 +10,9 @@
 #include "_hypre_lapack.h"
 
 /*--------------------------------------------------------------------------
- * hypre_GaussElimSetupLocal
+ * hypre_GaussElimSetup
  *
- * Gaussian elimination setup routine, called by hypre_GaussElimSetup.
+ * Gaussian elimination setup routine.
  *
  * Solver options for which local matrices/vectors are formed via MPI
  * collectives on a sub-communicator defined with active ranks:
@@ -29,10 +29,10 @@
  *   - 198: explicit (dense) inverse A_inv = U^{-1}*L^{-1}.
  *--------------------------------------------------------------------------*/
 
-static void
-hypre_GaussElimSetupLocal(hypre_ParAMGData *amg_data,
-                          HYPRE_Int         level,
-                          HYPRE_Int         solver_type)
+HYPRE_Int
+hypre_GaussElimSetup(hypre_ParAMGData *amg_data,
+                     HYPRE_Int         level,
+                     HYPRE_Int         solver_type)
 {
    /* Par Data Structure variables */
    hypre_ParCSRMatrix   *A               = hypre_ParAMGDataAArray(amg_data)[level];
@@ -83,7 +83,7 @@ hypre_GaussElimSetupLocal(hypre_ParAMGData *amg_data,
        solver_type != 19 && solver_type != 98 && solver_type != 198)
    {
       hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Unsupported solver type!");
-      return;
+      return hypre_error_flag;
    }
 
    /*-----------------------------------------------------------------
@@ -147,6 +147,13 @@ hypre_GaussElimSetupLocal(hypre_ParAMGData *amg_data,
    /*-----------------------------------------------------------------
     *  Gaussian elimination setup
     *-----------------------------------------------------------------*/
+
+#ifdef HYPRE_PROFILE
+   hypre_profile_times[HYPRE_TIMER_ID_GS_ELIM_SETUP] -= hypre_MPI_Wtime();
+#endif
+
+   HYPRE_ANNOTATE_FUNC_BEGIN;
+   hypre_GpuProfilingPushRange("GESetup");
 
    if (solver_type == 9 || solver_type == 99 || solver_type == 199)
    {
@@ -267,6 +274,17 @@ hypre_GaussElimSetupLocal(hypre_ParAMGData *amg_data,
             hypre_CSRMatrixDestroy(A_offd_host);
          }
       }
+      else
+      {
+         /* Skip setup if this rank has no rows. */
+         hypre_ParAMGDataGSSetup(amg_data) = 1;
+
+         /* Finalize profiling */
+         hypre_GpuProfilingPopRange();
+         HYPRE_ANNOTATE_FUNC_END;
+
+         return hypre_error_flag;
+      }
    }
    else /* if (solver_type == 19 || solver_type = 98 || solver_type == 198) */
    {
@@ -306,14 +324,35 @@ hypre_GaussElimSetupLocal(hypre_ParAMGData *amg_data,
             hypre_TFree(A_mat, HYPRE_MEMORY_HOST);
          }
       }
+      else
+      {
+         /* Free memory */
+         hypre_CSRMatrixDestroy(A_CSR);
 
+         /* Skip setup if this rank has no rows. */
+         hypre_ParAMGDataGSSetup(amg_data) = 1;
+
+         /* Finalize profiling */
+         hypre_GpuProfilingPopRange();
+         HYPRE_ANNOTATE_FUNC_END;
+
+         return hypre_error_flag;
+      }
+
+      /* Free memory */
       hypre_CSRMatrixDestroy(A_CSR);
    }
 
-   /* Ranks without rows still participate in the setup status reduction. */
+   /* Exit if no rows in this rank */
    if (!num_rows)
    {
-      return;
+      hypre_ParAMGDataGSSetup(amg_data) = 1;
+
+      /* Finalize profiling */
+      hypre_GpuProfilingPopRange();
+      HYPRE_ANNOTATE_FUNC_END;
+
+      return hypre_error_flag;
    }
 
    /*-----------------------------------------------------------------
@@ -336,15 +375,15 @@ hypre_GaussElimSetupLocal(hypre_ParAMGData *amg_data,
          hypre_dgetrf(&global_num_rows, &global_num_rows,
                       hypre_ParAMGDataAMat(amg_data),
                       &global_num_rows, A_piv, &ierr);
-         if (ierr > 0)
-         {
-            hypre_ParAMGDataGSSetup(amg_data) = HYPRE_GE_ZERO_PIVOT;
-            return;
-         }
-         if (ierr < 0)
+         if (ierr != 0)
          {
             hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Problem with dgetrf!");
-            return;
+
+            /* Finalize profiling */
+            hypre_GpuProfilingPopRange();
+            HYPRE_ANNOTATE_FUNC_END;
+
+            return hypre_error_flag;
          }
 
          /* Compute explicit inverse */
@@ -360,7 +399,12 @@ hypre_GaussElimSetupLocal(hypre_ParAMGData *amg_data,
             if (ierr != 0)
             {
                hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Problem with dgetri (query)!");
-               return;
+
+               /* Finalize profiling */
+               hypre_GpuProfilingPopRange();
+               HYPRE_ANNOTATE_FUNC_END;
+
+               return hypre_error_flag;
             }
 
             /* Allocate work space */
@@ -370,57 +414,28 @@ hypre_GaussElimSetupLocal(hypre_ParAMGData *amg_data,
             /* Compute dense inverse */
             hypre_dgetri(&global_num_rows, hypre_ParAMGDataAMat(amg_data),
                          &global_num_rows, A_piv, work, &lwork, &ierr);
-            hypre_TFree(work, HYPRE_MEMORY_HOST);
             if (ierr != 0)
             {
                hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Problem with dgetri!");
-               return;
+
+               /* Finalize profiling */
+               hypre_GpuProfilingPopRange();
+               HYPRE_ANNOTATE_FUNC_END;
+
+               return hypre_error_flag;
             }
+            hypre_TFree(work, HYPRE_MEMORY_HOST);
          }
       }
    }
-}
 
-/*--------------------------------------------------------------------------
- * hypre_GaussElimSetup
- *
- * All ranks, including those without rows, must agree on the result before
- * a solve can skip or enter the collectives that gather the right-hand side.
- *--------------------------------------------------------------------------*/
+   /*-----------------------------------------------------------------
+    *  Finalize
+    *-----------------------------------------------------------------*/
 
-HYPRE_Int
-hypre_GaussElimSetup(hypre_ParAMGData *amg_data,
-                     HYPRE_Int         level,
-                     HYPRE_Int         solver_type)
-{
-   MPI_Comm   comm = hypre_ParCSRMatrixComm(hypre_ParAMGDataAArray(amg_data)[level]);
-   HYPRE_Int  saved = hypre_error_flag;
-   HYPRE_Int  status;
-
-#ifdef HYPRE_PROFILE
-   hypre_profile_times[HYPRE_TIMER_ID_GS_ELIM_SETUP] -= hypre_MPI_Wtime();
-#endif
-
-   HYPRE_ANNOTATE_FUNC_BEGIN;
-   hypre_GpuProfilingPushRange("GESetup");
-
-   /* Isolate errors from this setup from previously reported errors. */
-   hypre_error_flag = 0;
    hypre_ParAMGDataGSSetup(amg_data) = 1;
-   hypre_GaussElimSetupLocal(amg_data, level, solver_type);
-   status = (hypre_error_flag) ? HYPRE_GE_SETUP_FAILED : hypre_ParAMGDataGSSetup(amg_data);
-   hypre_MPI_Allreduce(&status, &hypre_ParAMGDataGSSetup(amg_data), 1,
-                       HYPRE_MPI_INT, hypre_MPI_MIN, comm);
-   if (hypre_ParAMGDataGSSetup(amg_data) == HYPRE_GE_ZERO_PIVOT)
-   {
-      hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Zero pivot in Gaussian elimination!");
-   }
-   else if (hypre_ParAMGDataGSSetup(amg_data) == HYPRE_GE_SETUP_FAILED && !hypre_error_flag)
-   {
-      hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Gaussian elimination setup failed on another rank!");
-   }
-   hypre_error_flag |= saved;
 
+   /* Finalize profiling */
    hypre_GpuProfilingPopRange();
    HYPRE_ANNOTATE_FUNC_END;
 #ifdef HYPRE_PROFILE
@@ -443,20 +458,6 @@ hypre_GaussElimSolve(hypre_ParAMGData *amg_data,
                      HYPRE_Int         level,
                      HYPRE_Int         solver_type)
 {
-   /* Lazy setup may allocate the dense solver arrays and communicator.
-    * Resolve it before taking local snapshots of those fields. A failed setup
-    * is not retried; GSSetup is the same on all ranks (see hypre_GaussElimSetup),
-    * so all ranks return here together. */
-   if (hypre_ParAMGDataGSSetup(amg_data) == 0)
-   {
-      hypre_GaussElimSetup(amg_data, level, solver_type);
-   }
-   if (hypre_ParAMGDataGSSetup(amg_data) != 1)
-   {
-      hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Gaussian elimination setup failed!");
-      return hypre_error_flag;
-   }
-
    hypre_ParCSRMatrix   *A                  = hypre_ParAMGDataAArray(amg_data)[level];
    HYPRE_Int             first_row_index    = (HYPRE_Int) hypre_ParCSRMatrixFirstRowIndex(A);
    HYPRE_Int             global_num_rows    = (HYPRE_Int) hypre_ParCSRMatrixGlobalNumRows(A);
@@ -503,6 +504,12 @@ hypre_GaussElimSolve(hypre_ParAMGData *amg_data,
    /*-----------------------------------------------------------------
     *  Sanity checks
     *-----------------------------------------------------------------*/
+
+   /* Call setup if not done before */
+   if (hypre_ParAMGDataGSSetup(amg_data) == 0)
+   {
+      hypre_GaussElimSetup(amg_data, level, solver_type);
+   }
 
    /* Check for relaxation type */
    if (solver_type != 9  && solver_type != 99 && solver_type != 199 &&
@@ -580,26 +587,6 @@ hypre_GaussElimSolve(hypre_ParAMGData *amg_data,
       f_all = hypre_ParVectorToVectorAll_v2(f, HYPRE_MEMORY_HOST);
    }
 
-   /* Exit if no rows in this rank */
-   if (!num_rows)
-   {
-      hypre_SeqVectorDestroy(f_all);
-      if (u_data_h != u_vec)
-      {
-         hypre_TFree(u_data_h, HYPRE_MEMORY_HOST);
-      }
-      if (b_data_h != b_vec)
-      {
-         hypre_TFree(b_data_h, HYPRE_MEMORY_HOST);
-      }
-
-      /* Finalize profiling */
-      hypre_GpuProfilingPopRange();
-      HYPRE_ANNOTATE_FUNC_END;
-
-      return hypre_error_flag;
-   }
-
    /* Complete the computation of bvec and free work space if needed */
    if (f_all)
    {
@@ -614,6 +601,25 @@ hypre_GaussElimSolve(hypre_ParAMGData *amg_data,
                        ge_memory_location, HYPRE_MEMORY_HOST);
          hypre_TFree(b_data_h, HYPRE_MEMORY_HOST);
       }
+   }
+
+   /* Exit if no rows in this rank */
+   if (!num_rows)
+   {
+      if (u_data_h != u_vec)
+      {
+         hypre_TFree(u_data_h, HYPRE_MEMORY_HOST);
+      }
+      if (b_data_h != b_vec)
+      {
+         hypre_TFree(b_data_h, HYPRE_MEMORY_HOST);
+      }
+
+      /* Finalize profiling */
+      hypre_GpuProfilingPopRange();
+      HYPRE_ANNOTATE_FUNC_END;
+
+      return hypre_error_flag;
    }
 
    /*-----------------------------------------------------------------

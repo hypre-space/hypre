@@ -68,21 +68,14 @@ hypre_MGRPCDCall(hypre_MGRPCDData *pcd_data, HYPRE_Int setup, HYPRE_Solver solve
    return ierr;
 }
 
-/* Create the owned default Ap solver: one BoomerAMG V-cycle. With pivoted,
- * the coarsest level is factored with partial pivoting (coarse relax type 99),
- * since pressure coarse operators may have small pivots after device/MPI
- * coarsening. Otherwise, BoomerAMG's default coarse solve is used. */
+/* Create the owned default Ap solver for one BoomerAMG V-cycle. */
 static void
-hypre_MGRPCDCreateDefaultApSolver(hypre_MGRPCDData *pcd_data, HYPRE_Int pivoted)
+hypre_MGRPCDCreateDefaultApSolver(hypre_MGRPCDData *pcd_data)
 {
    pcd_data->ap_solver = (HYPRE_Solver) hypre_BoomerAMGCreate();
    pcd_data->ap_solver_owned = 1;
    hypre_BoomerAMGSetMaxIter(pcd_data->ap_solver, 1);
    hypre_BoomerAMGSetTol(pcd_data->ap_solver, 0.0);
-   if (pivoted)
-   {
-      hypre_BoomerAMGSetCycleRelaxType(pcd_data->ap_solver, 99, 3);
-   }
 }
 
 /* Only setup data and the default Ap solver are owned here. */
@@ -255,16 +248,6 @@ hypre_MGRPCDSetSchurSign(void *mgr_vdata, HYPRE_Int schur_sign)
 static HYPRE_Int
 hypre_MGRPCDMatchingMatrix(hypre_ParCSRMatrix *A, hypre_ParCSRMatrix *P)
 {
-#ifndef HYPRE_SEQUENTIAL
-   /* No hypre_MPI_Comm_compare wrapper exists. This MPI-only check verifies
-    * matching rank order; serial communicators contain a single rank. */
-   int comparison;
-   MPI_Comm_compare(hypre_ParCSRMatrixComm(A), hypre_ParCSRMatrixComm(P), &comparison);
-   if (comparison != MPI_IDENT && comparison != MPI_CONGRUENT)
-   {
-      return 0;
-   }
-#endif
    return hypre_ParCSRMatrixGlobalNumRows(P) == hypre_ParCSRMatrixGlobalNumRows(A) &&
           hypre_ParCSRMatrixGlobalNumCols(P) == hypre_ParCSRMatrixGlobalNumRows(A) &&
           hypre_ParCSRMatrixRowStarts(P)[0] == hypre_ParCSRMatrixRowStarts(A)[0] &&
@@ -353,7 +336,7 @@ hypre_MGRPCDSetup(void *pcd_vdata, hypre_ParCSRMatrix *A,
    if (any_bad)
    {
       hypre_error_w_msg(HYPRE_ERROR_ARG,
-                        "MGR PCD requires square operators with matching communicators, partitions, and memory locations!");
+                        "MGR PCD requires square operators with matching partitions and memory locations!");
       return hypre_error_flag;
    }
 
@@ -394,30 +377,13 @@ hypre_MGRPCDSetup(void *pcd_vdata, hypre_ParCSRMatrix *A,
 
    if (!pcd_data->ap_solver)
    {
-      hypre_MGRPCDCreateDefaultApSolver(pcd_data, 1);
+      hypre_MGRPCDCreateDefaultApSolver(pcd_data);
    }
-   if (!hypre_SolverSetupReuseRequested((hypre_Solver *) pcd_data->ap_solver))
+   if (!hypre_SolverSetupReuseRequested((hypre_Solver *) pcd_data->ap_solver) &&
+       hypre_MGRPCDCall(pcd_data, 1, pcd_data->ap_solver, pcd_data->Ap,
+                        pcd_data->w_work, pcd_data->z_work))
    {
-      HYPRE_Int saved = hypre_error_flag;
-      HYPRE_Int ierr = hypre_MGRPCDCall(pcd_data, 1, pcd_data->ap_solver, pcd_data->Ap,
-                                        pcd_data->w_work, pcd_data->z_work);
-
-      /* An exactly singular pressure Laplacian can give a zero pivot. Only
-       * retry this specific failure of the owned solver. The default coarse
-       * elimination skips zero pivots. */
-      if (ierr == HYPRE_ERROR_GENERIC && pcd_data->ap_solver_owned &&
-          hypre_ParAMGDataGSSetup((hypre_ParAMGData *) pcd_data->ap_solver) == HYPRE_GE_ZERO_PIVOT)
-      {
-         hypre_error_flag = saved;
-         HYPRE_SolverDestroy(pcd_data->ap_solver);
-         hypre_MGRPCDCreateDefaultApSolver(pcd_data, 0);
-         ierr = hypre_MGRPCDCall(pcd_data, 1, pcd_data->ap_solver, pcd_data->Ap,
-                                 pcd_data->w_work, pcd_data->z_work);
-      }
-      if (ierr)
-      {
-         return hypre_error_flag;
-      }
+      return hypre_error_flag;
    }
    hypre_SolverSetIsSetup(&pcd_data->base);
    return hypre_error_flag;

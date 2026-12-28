@@ -5198,10 +5198,8 @@ HYPRE_Int HYPRE_MGRPCDSetOperators( HYPRE_Solver solver,
 /**
  * (Optional) Set a caller-owned solver for the pressure Laplacian
  * (\f$A_p\f$) solves of the PCD coarse grid correction. When not set,
- * the default is one BoomerAMG V-cycle with a pivoted coarse solve.
- * On an exactly zero pivot, the internal solver retries with BoomerAMG's
- * default coarse solve, which skips zero pivots. Roundoff can leave a small
- * nonzero pivot. For a pure-Neumann Ap, fix one pressure value or supply
+ * the default is one BoomerAMG V-cycle.
+ * For a pure-Neumann Ap, fix one pressure value or supply
  * a solver suited to singular systems.
  *
  * Injected solvers must embed hypre_Solver as their first member and provide

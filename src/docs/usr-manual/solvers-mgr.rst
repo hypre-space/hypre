@@ -73,11 +73,8 @@ for a positive Schur complement convention. ``HYPRE_MGRPCDSetApplyOrder`` select
 this order (0) or ``u = -Ap^{-1} Fp Mp^{-1} f`` (1). PCD overwrites the coarse
 correction and ignores its initial value.
 
-The default Ap inverse is one BoomerAMG V-cycle with a pivoted coarse solve.
-If the factorization encounters an exactly zero pivot, setup retries with
-BoomerAMG's default coarse solve, which skips zero pivots. Roundoff can leave
-a small nonzero pivot even for a singular matrix. For a pure-Neumann Ap, fix
-one pressure value or supply a solver suited to singular systems.
+The default Ap inverse is one BoomerAMG V-cycle.
+For a pure-Neumann Ap, fix one pressure value or supply a solver suited to singular systems.
 
 The default Mp inverse divides by lumped row sums.
 ``HYPRE_MGRPCDSetMassInvType`` selects row sums (0) or the diagonal (1).
