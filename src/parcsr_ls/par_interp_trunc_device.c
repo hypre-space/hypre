@@ -27,7 +27,7 @@ hypre_GPUKernelInterpTruncationPass0v1( hypre_DeviceItem &item,
                                         HYPRE_Int  *P_diag_i_new,
                                         HYPRE_Int  *P_offd_i_new )
 {
-   HYPRE_Real row_max = 0.0, row_sum = 0.0, row_scal = 0.0;
+   HYPRE_Real row_max = 0.0, row_sum = 0.0, row_scal = 0.0, abs_sum = 0.0;
 
    HYPRE_Int row = hypre_gpu_get_grid_warp_id<1, 1>(item);
 
@@ -84,6 +84,7 @@ hypre_GPUKernelInterpTruncationPass0v1( hypre_DeviceItem &item,
          {
             j = P_diag_j[i];
             row_scal += v;
+            abs_sum += hypre_abs(v);
          }
       }
 
@@ -113,6 +114,7 @@ hypre_GPUKernelInterpTruncationPass0v1( hypre_DeviceItem &item,
          {
             j = P_offd_j[i];
             row_scal += v;
+            abs_sum += hypre_abs(v);
          }
       }
 
@@ -129,8 +131,10 @@ hypre_GPUKernelInterpTruncationPass0v1( hypre_DeviceItem &item,
    }
 
    row_scal = warp_allreduce_sum(item, row_scal);
+   abs_sum = warp_allreduce_sum(item, abs_sum);
 
-   if (row_scal)
+   /* no scaling if the kept entries (almost) cancel, see hypre_ParCSRMatrixTruncate */
+   if (hypre_abs(row_scal) > HYPRE_REAL_ROOT4_EPSILON * abs_sum)
    {
       row_scal = row_sum / row_scal;
    }
@@ -291,7 +295,7 @@ hypre_GPUKernelInterpTruncationPass1v1( hypre_DeviceItem &item,
    }
 
    /* 3. load actual j and compute row_scal */
-   HYPRE_Real row_scal = 0.0;
+   HYPRE_Real row_scal = 0.0, abs_sum = 0.0;
 
    for (HYPRE_Int i = 0; i < cnt; i++)
    {
@@ -307,9 +311,11 @@ hypre_GPUKernelInterpTruncationPass1v1( hypre_DeviceItem &item,
       }
 
       row_scal += sh_val[i];
+      abs_sum += hypre_abs(sh_val[i]);
    }
 
-   if (row_scal)
+   /* no scaling if the kept entries (almost) cancel, see hypre_ParCSRMatrixTruncate */
+   if (hypre_abs(row_scal) > HYPRE_REAL_ROOT4_EPSILON * abs_sum)
    {
       row_scal = row_sum / row_scal;
    }
@@ -509,7 +515,7 @@ hypre_GPUKernelInterpTruncationv2( hypre_DeviceItem &item,
                                    HYPRE_Int  *P_j,
                                    HYPRE_Real *P_a)
 {
-   HYPRE_Real row_max = 0.0, row_sum = 0.0, row_scal = 0.0;
+   HYPRE_Real row_max = 0.0, row_sum = 0.0, row_scal = 0.0, abs_sum = 0.0;
    HYPRE_Int row = hypre_gpu_get_grid_warp_id<1, 1>(item);
 
    if (row >= nrows)
@@ -559,6 +565,7 @@ hypre_GPUKernelInterpTruncationv2( hypre_DeviceItem &item,
          {
             last_pos = i;
             row_scal += v;
+            abs_sum += hypre_abs(v);
          }
          else
          {
@@ -568,8 +575,10 @@ hypre_GPUKernelInterpTruncationv2( hypre_DeviceItem &item,
    }
 
    row_scal = warp_allreduce_sum(item, row_scal);
+   abs_sum = warp_allreduce_sum(item, abs_sum);
 
-   if (row_scal)
+   /* no scaling if the kept entries (almost) cancel, see hypre_ParCSRMatrixTruncate */
+   if (hypre_abs(row_scal) > HYPRE_REAL_ROOT4_EPSILON * abs_sum)
    {
       row_scal = row_sum / row_scal;
    }

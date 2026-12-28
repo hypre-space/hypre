@@ -2940,7 +2940,11 @@ hypre_ParCSRMatrixUnion( hypre_ParCSRMatrix *A,
  *   each row satisfies: sum(nonzero values before dropping) /
  *                       sum(nonzero values after dropping),
  *   this way, the application of the truncated matrix on a constant vector
- *   is the same as that of the original matrix.
+ *   is the same as that of the original matrix. A row is not scaled if the
+ *   values after dropping (almost) cancel: the scale can then be very large,
+ *   and a coarse matrix P^T A P contains its square. With the limit used here
+ *   (HYPRE_REAL_ROOT4_EPSILON), the sum of the magnitudes of a scaled
+ *   row is less than epsilon^(-1/4) times that of the row before dropping.
  * nrm_type: type of norm used for dropping with tol.
  * -- 0 = infinity-norm
  * -- 1 = 1-norm
@@ -2991,6 +2995,8 @@ hypre_ParCSRMatrixTruncate(hypre_ParCSRMatrix *A,
    HYPRE_Real row_nrm;
    HYPRE_Real drop_coeff;
    HYPRE_Real row_sum;
+   HYPRE_Real abs_sum;
+   HYPRE_Real *row_sums = NULL;
    HYPRE_Real scale;
 
    HYPRE_MemoryLocation memory_location_diag = hypre_CSRMatrixMemoryLocation(A_diag);
@@ -3017,8 +3023,15 @@ hypre_ParCSRMatrixTruncate(hypre_ParCSRMatrix *A,
       num_lost_offd_per_thread[i] = 0;
    }
 
+   /* With both limits, a row is scaled only once, after the last dropping. This
+    * array keeps the row sums before the first dropping. */
+   if (rescale && tol > 0 && max_row_elmts > 0)
+   {
+      row_sums = hypre_CTAlloc(HYPRE_Real, n_fine, HYPRE_MEMORY_HOST);
+   }
+
 #ifdef HYPRE_USING_OPENMP
-   #pragma omp parallel private(i,my_thread_num,num_threads,row_nrm, drop_coeff,j,start_j,row_sum,scale,num_lost,now_checking,next_open,num_lost_offd,now_checking_offd,next_open_offd,start,stop,cnt_diag,cnt_offd,num_elmts,cnt)
+   #pragma omp parallel private(i,my_thread_num,num_threads,row_nrm, drop_coeff,j,start_j,row_sum,abs_sum,scale,num_lost,now_checking,next_open,num_lost_offd,now_checking_offd,next_open_offd,start,stop,cnt_diag,cnt_offd,num_elmts,cnt)
 #endif
    {
       my_thread_num = hypre_GetThreadNum();
@@ -3108,6 +3121,7 @@ hypre_ParCSRMatrixTruncate(hypre_ParCSRMatrix *A,
                A_diag_i[i] -= num_lost;
             }
             row_sum = 0;
+            abs_sum = 0;
             scale = 0;
             for (j = start_j; j < A_diag_i[i + 1]; j++)
             {
@@ -3120,6 +3134,7 @@ hypre_ParCSRMatrixTruncate(hypre_ParCSRMatrix *A,
                else
                {
                   scale += A_diag_data[now_checking];
+                  abs_sum += hypre_abs(A_diag_data[now_checking]);
                   A_diag_data[next_open] = A_diag_data[now_checking];
                   A_diag_j[next_open] = A_diag_j[now_checking];
                   now_checking++;
@@ -3144,6 +3159,7 @@ hypre_ParCSRMatrixTruncate(hypre_ParCSRMatrix *A,
                else
                {
                   scale += A_offd_data[now_checking_offd];
+                  abs_sum += hypre_abs(A_offd_data[now_checking_offd]);
                   A_offd_data[next_open_offd] = A_offd_data[now_checking_offd];
                   A_offd_j[next_open_offd] = A_offd_j[now_checking_offd];
                   now_checking_offd++;
@@ -3151,8 +3167,17 @@ hypre_ParCSRMatrixTruncate(hypre_ParCSRMatrix *A,
                }
             }
 
-            /* scale row of A */
-            if (rescale && scale != 0.)
+            /* number of entries kept in this row */
+            cnt = (A_diag_i[i + 1] - num_lost - A_diag_i[i]) +
+                  (A_offd_i[i + 1] - num_lost_offd - A_offd_i[i]);
+
+            if (row_sums && cnt > max_row_elmts)
+            {
+               /* the cap below drops more entries, and scales the row */
+               row_sums[i] = row_sum;
+            }
+            /* scale row of A, but not if the kept entries (almost) cancel */
+            else if (rescale && hypre_abs(scale) > HYPRE_REAL_ROOT4_EPSILON * abs_sum)
             {
                if (scale != row_sum)
                {
@@ -3256,9 +3281,15 @@ hypre_ParCSRMatrixTruncate(hypre_ParCSRMatrix *A,
                   }
                   num_lost_offd += cnt - cnt1;
 
+                  if (row_sums)
+                  {
+                     row_sum = row_sums[i];
+                  }
+
                   /* sort data */
                   hypre_qsort2_abs(A_aux_j, A_aux_data, 0, cnt - 1);
                   scale = 0;
+                  abs_sum = 0;
                   if (i > start)
                   {
                      A_diag_i[i] = cnt_diag;
@@ -3267,6 +3298,7 @@ hypre_ParCSRMatrixTruncate(hypre_ParCSRMatrix *A,
                   for (j = 0; j < max_row_elmts; j++)
                   {
                      scale += A_aux_data[j];
+                     abs_sum += hypre_abs(A_aux_data[j]);
                      if (A_aux_j[j] < num_cols)
                      {
                         A_diag_j[cnt_diag] = A_aux_j[j];
@@ -3281,8 +3313,8 @@ hypre_ParCSRMatrixTruncate(hypre_ParCSRMatrix *A,
                   num_lost -= cnt_diag - A_diag_i[i];
                   num_lost_offd -= cnt_offd - A_offd_i[i];
 
-                  /* scale row of A */
-                  if (rescale && (scale != 0.))
+                  /* scale row of A, but not if the kept entries (almost) cancel */
+                  if (rescale && hypre_abs(scale) > HYPRE_REAL_ROOT4_EPSILON * abs_sum)
                   {
                      if (scale != row_sum)
                      {
@@ -3526,6 +3558,7 @@ hypre_ParCSRMatrixTruncate(hypre_ParCSRMatrix *A,
 
    hypre_TFree(max_num_threads, HYPRE_MEMORY_HOST);
    hypre_TFree(cum_lost_per_thread, HYPRE_MEMORY_HOST);
+   hypre_TFree(row_sums, HYPRE_MEMORY_HOST);
    hypre_TFree(num_lost_per_thread, HYPRE_MEMORY_HOST);
    hypre_TFree(num_lost_offd_per_thread, HYPRE_MEMORY_HOST);
 
