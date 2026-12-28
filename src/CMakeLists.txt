@@ -197,6 +197,7 @@ set_hypre_option(SYCL HYPRE_ENABLE_ONEMKLRAND           "Use oneMKL rand" ON)
 
 # TPL options
 set_hypre_option(TPL  HYPRE_BUILD_UMPIRE                "Automatically download, build, and install Umpire before hypre" OFF)
+set_hypre_option(TPL  HYPRE_BUILD_DSUPERLU              "Automatically download, build, and install SuperLU_DIST before hypre" OFF)
 set_hypre_option(TPL  HYPRE_ENABLE_UMPIRE               "Use Umpire Allocator for device and unified memory" OFF)
 set_hypre_option(TPL  HYPRE_ENABLE_UMPIRE_HOST          "Use Umpire Allocator for host memory" OFF)
 set_hypre_option(TPL  HYPRE_ENABLE_UMPIRE_PINNED        "Use Umpire Allocator for pinned memory" OFF)
@@ -227,6 +228,7 @@ set(HYPRE_WITH_EXTRA_CXXFLAGS "" CACHE STRING           "Define extra CXX compil
 set(HYPRE_SYCL_TARGET "" CACHE STRING                   "Target SYCL architecture, e.g. 'spir64_gen'.")
 set(HYPRE_SYCL_TARGET_BACKEND "" CACHE STRING           "Additional SYCL backend options, e.g. '-device 12.1.0,12.4.0'.")
 set(HYPRE_UMPIRE_VERSION "latest" CACHE STRING          "Umpire version/tag to build (e.g., v2024.07.1 or latest)")
+set(HYPRE_DSUPERLU_VERSION "latest" CACHE STRING        "SuperLU_DIST version/tag to build (e.g., v9.3.2 or latest)")
 
 # Set possible values for the Fortran name mangling schemes
 set(HYPRE_ENABLE_FMANGLE "UNSPECIFIED" CACHE STRING         "Set the Fortran name mangling scheme")
@@ -348,12 +350,6 @@ endif()
 if (HYPRE_ENABLE_SUPERLU)
   set(HYPRE_USING_SUPERLU ON CACHE INTERNAL "")
   add_compile_definitions(HAVE_SUPERLU)
-endif ()
-
-if (HYPRE_ENABLE_DSUPERLU)
-  set(HYPRE_USING_DSUPERLU ON CACHE INTERNAL "")
-  set(HYPRE_USING_HYPRE_BLAS OFF CACHE INTERNAL "")
-  set(HYPRE_USING_HYPRE_LAPACK OFF CACHE INTERNAL "")
 endif ()
 
 if (HYPRE_ENABLE_FEI)

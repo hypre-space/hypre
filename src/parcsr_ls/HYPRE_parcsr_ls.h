@@ -1599,7 +1599,6 @@ HYPRE_Int HYPRE_BoomerAMGSetCoordinates (HYPRE_Solver  solver,
 HYPRE_Int HYPRE_BoomerAMGGetGridHierarchy(HYPRE_Solver solver,
                                           HYPRE_Int *cgrid );
 
-#ifdef HYPRE_USING_DSUPERLU
 /**
  * HYPRE_BoomerAMGSetDSLUThreshold
  *
@@ -1608,11 +1607,11 @@ HYPRE_Int HYPRE_BoomerAMGGetGridHierarchy(HYPRE_Solver solver,
  *  to turn on use of superLU for the coarse grid solve. SuperLU is used if the
  *  coarse grid size > max_coarse_size and the grid level is < (max_num_levels - 1)
  *  (set with HYPRE_BoomerAMGSetMaxLevels(...)).
+ *  Returns an error if SuperLU_DIST support is disabled.
  **/
 
 HYPRE_Int HYPRE_BoomerAMGSetDSLUThreshold (HYPRE_Solver solver,
                                            HYPRE_Int    slu_threshold);
-#endif
 
 /**
  * (Optional) Fix C points to be kept till a specified coarse level.
@@ -4498,19 +4497,21 @@ HYPRE_Int HYPRE_ParCSRCGNRGetFinalRelativeResidualNorm(HYPRE_Solver  solver,
  * @{
  **/
 
-#ifdef HYPRE_USING_DSUPERLU
 /**
- * Create a MGR direct solver object
+ * Create an MGR direct solver object. Returns an error if SuperLU_DIST support
+ * is disabled.
  **/
 HYPRE_Int HYPRE_MGRDirectSolverCreate( HYPRE_Solver *solver );
 
 /**
  * Destroy a MGR direct solver object
+ * Returns an error if SuperLU_DIST support is disabled.
  **/
 HYPRE_Int HYPRE_MGRDirectSolverDestroy( HYPRE_Solver solver );
 
 /**
  * Setup the MGR direct solver using SuperLU_dist
+ * Returns an error if SuperLU_DIST support is disabled.
  *
  * @param solver [IN] object to be set up.
  * @param A [IN] ParCSR matrix used to construct the solver/preconditioner.
@@ -4524,6 +4525,7 @@ HYPRE_Int HYPRE_MGRDirectSolverSetup( HYPRE_Solver solver,
 
 /**
 * Solve the system using SuperLU_dist.
+* Returns an error if SuperLU_DIST support is disabled.
 *
 * @param solver [IN] solver or preconditioner object to be applied.
 * @param A [IN] ParCSR matrix, matrix of the linear system to be solved (Ignored by this function).
@@ -4534,7 +4536,6 @@ HYPRE_Int HYPRE_MGRDirectSolverSolve( HYPRE_Solver solver,
                                       HYPRE_ParCSRMatrix A,
                                       HYPRE_ParVector b,
                                       HYPRE_ParVector x );
-#endif
 
 /**
  * Create a solver object
@@ -4939,9 +4940,16 @@ HYPRE_Int HYPRE_MGRBuildAff(HYPRE_ParCSRMatrix A,
  * the two functions. Either choice replaces an active PCD coarse solver.
  * Call \e HYPRE_MGRSetup after changing the coarse solver.
  *
+ * MGR calls the setup and solve functions that belong to the coarse grid solver
+ * object itself (e.g., HYPRE_BoomerAMGSetup and HYPRE_BoomerAMGSolve for a
+ * BoomerAMG object). The solve and setup arguments of this function are ignored,
+ * so passing different functions has no effect. Accepted objects are BoomerAMG,
+ * ILU, FSAI, Schwarz, the Krylov solvers, and the MGR direct solver. Objectless
+ * solvers such as HYPRE_ParCSRDiagScale cannot be installed.
+ *
  * @param solver [IN] MGR solver/preconditioner object
- * @param coarse_grid_solver_solve [IN] coarse solve routine
- * @param coarse_grid_solver_setup [IN] coarse setup routine
+ * @param coarse_grid_solver_solve [IN] unused (kept for backward compatibility)
+ * @param coarse_grid_solver_setup [IN] unused (kept for backward compatibility)
  * @param coarse_grid_solver [IN] coarse grid solver object
  **/
 HYPRE_Int HYPRE_MGRSetCoarseSolver(HYPRE_Solver             solver,

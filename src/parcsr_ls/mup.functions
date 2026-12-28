@@ -173,6 +173,7 @@ HYPRE_BoomerAMGSetCumNnzAP
 HYPRE_BoomerAMGSetCycleNumSweeps
 HYPRE_BoomerAMGSetCycleRelaxType
 HYPRE_BoomerAMGSetCycleType
+HYPRE_BoomerAMGSetDSLUThreshold
 HYPRE_BoomerAMGSetDebugFlag
 HYPRE_BoomerAMGSetDofFunc
 HYPRE_BoomerAMGSetDomainType
@@ -372,6 +373,10 @@ HYPRE_ILUSolve
 HYPRE_MGRBuildAff
 HYPRE_MGRCreate
 HYPRE_MGRDestroy
+HYPRE_MGRDirectSolverCreate
+HYPRE_MGRDirectSolverDestroy
+HYPRE_MGRDirectSolverSetup
+HYPRE_MGRDirectSolverSolve
 HYPRE_MGRGetCoarseGridConvergenceFactor
 HYPRE_MGRGetFinalRelativeResidualNorm
 HYPRE_MGRGetNumIterations

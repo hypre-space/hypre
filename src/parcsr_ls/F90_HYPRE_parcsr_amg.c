@@ -1979,7 +1979,6 @@ hypre_F90_IFACE(hypre_boomeramgsetseqthrshold, HYPRE_BOOMERAMGSETSEQTHRSHOLD)
                 hypre_F90_PassInt (seq_th) ) );
 }
 
-#ifdef HYPRE_USING_DSUPERLU
 /*--------------------------------------------------------------------------
  * HYPRE_BoomerAMGSetDSLUThreshold
  *--------------------------------------------------------------------------*/
@@ -1995,7 +1994,6 @@ hypre_F90_IFACE(hypre_boomeramgsetdsluthrshold, HYPRE_BOOMERAMGSETDSLUTHRSHOLD)
                 hypre_F90_PassObj (HYPRE_Solver, solver),
                 hypre_F90_PassInt (dslu_th) ) );
 }
-#endif
 
 /*--------------------------------------------------------------------------
  * HYPRE_BoomerAMGSetRedundant

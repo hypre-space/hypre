@@ -2239,7 +2239,6 @@ HYPRE_BoomerAMGSetKeepTranspose (HYPRE_Solver solver,
    return (hypre_BoomerAMGSetKeepTranspose ( (void *) solver, keepTranspose ) );
 }
 
-#ifdef HYPRE_USING_DSUPERLU
 /*--------------------------------------------------------------------------
  * HYPRE_BoomerAMGSetDSLUThreshold
  *--------------------------------------------------------------------------*/
@@ -2250,7 +2249,6 @@ HYPRE_BoomerAMGSetDSLUThreshold (HYPRE_Solver solver,
 {
    return (hypre_BoomerAMGSetDSLUThreshold ( (void *) solver, slu_threshold ) );
 }
-#endif
 
 /*--------------------------------------------------------------------------
  * HYPRE_BoomerAMGSetCpointsToKeep

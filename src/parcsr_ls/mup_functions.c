@@ -1483,6 +1483,15 @@ HYPRE_BoomerAMGSetCycleType( HYPRE_Solver solver, HYPRE_Int cycle_type )
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
+HYPRE_BoomerAMGSetDSLUThreshold( HYPRE_Solver solver, HYPRE_Int slu_threshold )
+{
+   HYPRE_Precision precision = hypre_GlobalPrecision();
+   return HYPRE_BoomerAMGSetDSLUThreshold_pre( precision, solver, slu_threshold );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
 HYPRE_BoomerAMGSetDebugFlag( HYPRE_Solver solver, HYPRE_Int debug_flag )
 {
    HYPRE_Precision precision = hypre_GlobalPrecision();
@@ -3134,6 +3143,42 @@ HYPRE_MGRDestroy( HYPRE_Solver solver )
 {
    HYPRE_Precision precision = hypre_GlobalPrecision();
    return HYPRE_MGRDestroy_pre( precision, solver );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+HYPRE_MGRDirectSolverCreate( HYPRE_Solver *solver )
+{
+   HYPRE_Precision precision = hypre_GlobalPrecision();
+   return HYPRE_MGRDirectSolverCreate_pre( precision, solver );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+HYPRE_MGRDirectSolverDestroy( HYPRE_Solver solver )
+{
+   HYPRE_Precision precision = hypre_GlobalPrecision();
+   return HYPRE_MGRDirectSolverDestroy_pre( precision, solver );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+HYPRE_MGRDirectSolverSetup( HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x )
+{
+   HYPRE_Precision precision = hypre_GlobalPrecision();
+   return HYPRE_MGRDirectSolverSetup_pre( precision, solver, A, b, x );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+HYPRE_MGRDirectSolverSolve( HYPRE_Solver solver, HYPRE_ParCSRMatrix A, HYPRE_ParVector b, HYPRE_ParVector x )
+{
+   HYPRE_Precision precision = hypre_GlobalPrecision();
+   return HYPRE_MGRDirectSolverSolve_pre( precision, solver, A, b, x );
 }
 
 /*--------------------------------------------------------------------------*/

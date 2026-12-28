@@ -42,7 +42,8 @@ on the parameters and their defaults.
   the user input to define the C/F splitting.  Otherwise, a BoomerAMG coarsening
   routine is used to determine the C/F splitting for intermediate levels.
 * (Optional) ``HYPRE_MGRSetCoarseSolver`` installs a caller-owned coarse
-  solver and its setup and solve functions. Passing a NULL solver restores
+  solver. MGR uses the solver object’s own setup and solve functions and
+  ignores the two callback arguments. Passing a NULL solver restores
   the internal BoomerAMG solver. Run MGR setup again after changing solvers.
 * ``HYPRE_MGRSetup`` sets up the MGR solver.
 * ``HYPRE_MGRSolve:`` Solve the linear system.
