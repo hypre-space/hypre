@@ -154,6 +154,9 @@ hypre_MGRCreate(void)
 
    (mgr_data -> GSElimData) = NULL;
 
+   /* PCD coarse grid correction data: inert until operators are set */
+   (mgr_data -> pcd_data) = (hypre_MGRPCDData *) hypre_MGRPCDCreate();
+
    return (void *) mgr_data;
 }
 
@@ -177,6 +180,8 @@ hypre_MGRReleaseCoarseGridSolver( void *mgr_vdata )
       (mgr_data -> coarse_grid_solver) = NULL;
    }
 
+   hypre_SolverResetIsSetup(&mgr_data->base);
+   (mgr_data -> use_default_cgrid_solver) = 1;
    (mgr_data -> coarse_grid_solver_owner) = HYPRE_MGR_SOLVER_OWNER_NONE;
 
    return hypre_error_flag;
@@ -690,6 +695,10 @@ hypre_MGRCleanupSolvers( void *mgr_vdata )
    HYPRE_Int max_num_coarse_levels = (mgr_data -> max_num_coarse_levels);
 
    hypre_MGRReleaseCoarseGridSolver(mgr_data);
+
+   /* PCD data is owned by MGR, even when not installed as the coarse solver */
+   hypre_MGRPCDDestroy((mgr_data -> pcd_data));
+   (mgr_data -> pcd_data) = NULL;
 
    if ((mgr_data -> aff_solver))
    {
@@ -2782,26 +2791,30 @@ hypre_MGRSetCoarseSolver( void        *mgr_vdata,
 {
    hypre_ParMGRData *mgr_data = (hypre_ParMGRData*) mgr_vdata;
 
-   /* The solver object is a hypre_Solver, which holds its own setup and solve
-    * functions. The callbacks are kept for backward compatibility of the API only. */
+   if (!mgr_data)
+   {
+      hypre_error_in_arg(1);
+      return hypre_error_flag;
+   }
    HYPRE_UNUSED_VAR(coarse_grid_solver_solve);
    HYPRE_UNUSED_VAR(coarse_grid_solver_setup);
 
-   /* MGR can only drive an object that provides its own setup and solve */
-   if (!coarse_grid_solver ||
-       !hypre_SolverSetup((hypre_Solver *) coarse_grid_solver) ||
-       !hypre_SolverSolve((hypre_Solver *) coarse_grid_solver))
+   hypre_Solver *base = (hypre_Solver *) coarse_grid_solver;
+   if (base && (!hypre_SolverSetup(base) || !hypre_SolverSolve(base)))
    {
-      hypre_error_w_msg(HYPRE_ERROR_ARG,
-                        "MGR coarse solver must be a hypre solver object; "
-                        "solvers without an object are not supported");
+      hypre_error_in_arg(4);
       return hypre_error_flag;
    }
 
+   /* A NULL solver restores the default, regardless of the callbacks. */
    hypre_MGRReleaseCoarseGridSolver(mgr_data);
-   (mgr_data -> coarse_grid_solver)       = (HYPRE_Solver) coarse_grid_solver;
-   (mgr_data -> coarse_grid_solver_owner) = HYPRE_MGR_SOLVER_OWNER_USER;
-   (mgr_data -> use_default_cgrid_solver) = 0;
+   if (coarse_grid_solver)
+   {
+      (mgr_data -> coarse_grid_solver)       = (HYPRE_Solver) coarse_grid_solver;
+      (mgr_data -> coarse_grid_solver_owner) = HYPRE_MGR_SOLVER_OWNER_USER;
+      (mgr_data -> use_default_cgrid_solver) = 0;
+   }
+   (mgr_data -> cg_convergence_factor) = 0.0;
 
    return hypre_error_flag;
 }
