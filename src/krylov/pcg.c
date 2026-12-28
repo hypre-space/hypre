@@ -541,13 +541,22 @@ hypre_PCGSolve( void *pcg_vdata,
 
    if ( logging > 0 || print_level > 0 )
    {
-      norms[0]     = hypre_sqrt(i_prod_0);
-      rel_norms[0] = hypre_sqrt(i_prod_0 / bi_prod);
+      if (i_prod_0 >= 0.0)
+      {
+         norms[0]     = hypre_sqrt(i_prod_0);
+         rel_norms[0] = hypre_sqrt(i_prod_0 / bi_prod);
+      }
+      else
+      {
+         norms[0]     = 0.0;
+         rel_norms[0] = 0.0;
+      }
    }
 
    /* Check for convergence before starting. Relative change requires an
       iteration unless the residual is exactly zero. */
-   if (i_prod_0 / bi_prod <= eps && (!rel_change || i_prod_0 <= guard_zero_residual))
+   if (i_prod_0 >= 0.0 && i_prod_0 / bi_prod <= eps &&
+       (!rel_change || i_prod_0 <= guard_zero_residual))
    {
       (pcg_data -> converged) = 1;
       (pcg_data -> num_iterations) = 0;
