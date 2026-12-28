@@ -4732,6 +4732,7 @@ HYPRE_MGRSetLevelFRelaxMethod(HYPRE_Solver solver,
  *
  *    - 0, 3 - 8, 13, 14, 18: (as described in \e BoomerAMGSetRelaxType)
  *    - 1 : Multi-level relaxation strategy for F-relaxation (V(1,0) cycle currently supported).
+ *          On GPUs, the relaxation on the first level of this cycle also changes the C-points.
  *    - 2 : AMG
  *    - 29: Sparse direct solver (requires SuperLU_Dist support)
  *    - 32: ILU

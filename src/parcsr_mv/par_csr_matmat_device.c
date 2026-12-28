@@ -34,7 +34,7 @@ hypre_GPUKernelParCSRMatMatDiag(hypre_DeviceItem &item,
                                 HYPRE_BigInt     *BT_col_map_offd,
                                 HYPRE_Complex    *C_diag_data)
 {
-   const HYPRE_Int row = hypre_gpu_get_thread_id<1>(item);
+   const HYPRE_Int row = hypre_gpu_get_grid_thread_id<1, 1>(item);
 
    if (row < num_rows)
    {

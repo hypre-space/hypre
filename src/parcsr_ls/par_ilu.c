@@ -4284,11 +4284,13 @@ hypre_ILUCSRMatrixInverseSelfPrecondMRGlobal(hypre_CSRMatrix  *matA,
 
    /* create initial guess and matrix I */
    matM = hypre_CSRMatrixCreate(n, n, n);
+   hypre_CSRMatrixMemoryLocation(matM) = memory_location;
    M_i = hypre_TAlloc(HYPRE_Int, n + 1, memory_location);
    M_j = hypre_TAlloc(HYPRE_Int, n, memory_location);
    M_data = hypre_TAlloc(HYPRE_Real, n, memory_location);
 
    matI = hypre_CSRMatrixCreate(n, n, n);
+   hypre_CSRMatrixMemoryLocation(matI) = memory_location;
    I_i = hypre_TAlloc(HYPRE_Int, n + 1, memory_location);
    I_j = hypre_TAlloc(HYPRE_Int, n, memory_location);
    I_data = hypre_TAlloc(HYPRE_Real, n, memory_location);
@@ -4511,6 +4513,7 @@ hypre_ILUParCSRInverseNSH(hypre_ParCSRMatrix  *A,
    hypre_CSRMatrixI(M_offd) = M_offd_i;
    hypre_CSRMatrixNumRownnz(M_offd) = 0;
    hypre_CSRMatrixOwnsData(M_offd)  = 1;
+   hypre_CSRMatrixMemoryLocation(M_offd) = memory_location;
 
    /* now start NSH
     * Mj+1 = 2Mj - MjAMj

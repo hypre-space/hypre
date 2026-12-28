@@ -417,6 +417,24 @@ hypre_MGRBuildNonGalerkinCoarseOperatorDevice(hypre_ParCSRMatrix    *A_FF,
       /* Free memory */
       hypre_ParCSRMatrixDestroy(B_FF_inv);
    }
+   else if (method == 4)
+   {
+      hypre_ParCSRMatrix  *hA_FF;
+      hypre_ParCSRMatrix  *A_FF_inv;
+
+      /* Compute the sparse approximate inverse of A_FF. This is available only on the host */
+      hA_FF = hypre_ParCSRMatrixClone_v2(A_FF, 1, HYPRE_MEMORY_HOST);
+      hypre_MGRApproximateInverse(hA_FF, &A_FF_inv);
+      hypre_ParCSRMatrixMigrate(A_FF_inv, HYPRE_MEMORY_DEVICE);
+
+      /* Compute Wp = - A_FF_inv * A_FC (also if the interpolation gives another Wp) */
+      Wp_tmp = hypre_ParCSRMatMat(A_FF_inv, A_FC);
+      hypre_ParCSRMatrixScale(Wp_tmp, neg_one);
+
+      /* Free memory */
+      hypre_ParCSRMatrixDestroy(hA_FF);
+      hypre_ParCSRMatrixDestroy(A_FF_inv);
+   }
 
    /* Compute A_Hc (the correction for A_H) */
    if (Wp_tmp)
@@ -690,6 +708,16 @@ hypre_MGRBuildCoarseOperator(void                *mgr_vdata,
          hypre_ParCSRMatrixTruncate(RAP, threshold, 0, 0, 0);
       }
    }
+
+#if defined (HYPRE_USING_GPU)
+   /* The multipass interpolation for GPUs needs the diagonal entry at the start of each row
+      (never change an application-provided matrix) */
+   if (method != 6 &&
+       hypre_GetExecPolicy1(hypre_ParCSRMatrixMemoryLocation(RAP)) == HYPRE_EXEC_DEVICE)
+   {
+      hypre_ParCSRMatrixReorder(RAP);
+   }
+#endif
 
    /* Compute/rebuild communication package */
    if (rebuild_commpkg)
