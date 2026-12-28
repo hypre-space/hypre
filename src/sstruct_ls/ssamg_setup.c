@@ -95,6 +95,17 @@ hypre_SSAMGSetup( void                 *ssamg_vdata,
       return hypre_error_flag;
    }
 
+   nparts = hypre_SStructMatrixNParts(A);
+   if (hypre_SSAMGDataUsrSetDxyz(ssamg_data) &&
+       (hypre_SSAMGDataNParts(ssamg_data) > 0) &&
+       (hypre_SSAMGDataNParts(ssamg_data) != nparts))
+   {
+      hypre_error_w_msg(HYPRE_ERROR_GENERIC,
+                        "SetDxyz nparts does not match the matrix");
+
+      return hypre_error_flag;
+   }
+
    HYPRE_ANNOTATE_FUNC_BEGIN;
    hypre_GpuProfilingPushRange("SSAMG-Setup");
    hypre_MemoryPrintUsage(comm, hypre_HandleLogLevel(hypre_handle()), "SSAMG setup begin", 0);
@@ -107,15 +118,6 @@ hypre_SSAMGSetup( void                 *ssamg_vdata,
    HYPRE_ANNOTATE_REGION_BEGIN("%s", "SSAMG-Init");
    hypre_GpuProfilingPushRange("SSAMG-Init");
 
-   nparts    = hypre_SStructMatrixNParts(A);
-   if (hypre_SSAMGDataUsrSetDxyz(ssamg_data) &&
-       (hypre_SSAMGDataNParts(ssamg_data) > 0) &&
-       (hypre_SSAMGDataNParts(ssamg_data) != nparts))
-   {
-      hypre_error_w_msg(HYPRE_ERROR_GENERIC,
-                        "SetDxyz nparts does not match the matrix");
-      return hypre_error_flag;
-   }
    dxyz_flag = hypre_CTAlloc(HYPRE_Int, nparts, HYPRE_MEMORY_HOST);
    for (d = 0; d < ndim; d++)
    {

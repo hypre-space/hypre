@@ -573,6 +573,7 @@ hypre_GMRESSolve(void  *gmres_vdata,
          for (i = 0; i < k_dim + 1; i++) { hypre_TFreeF(hh[i], gmres_functions); }
          hypre_TFreeF(hh, gmres_functions);
 
+         (gmres_data -> converged) = 1;
          (gmres_data -> num_iterations) = iter;
          (gmres_data -> rel_residual_norm) = 0.0;
          HYPRE_ANNOTATE_FUNC_END;
