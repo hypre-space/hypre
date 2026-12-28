@@ -48,7 +48,7 @@ hypre_SysPFMGSolve( void                 *sys_pfmg_vdata,
    HYPRE_Int              *active_l        = (sys_pfmg_data -> active_l);
    HYPRE_Int               logging         = (sys_pfmg_data -> logging);
 
-   HYPRE_Real              b_dot_b, r_dot_r, eps = 0;
+   HYPRE_Real              b_dot_b = 1, r_dot_r, eps = 0;
    HYPRE_Real              e_dot_e = 0, x_dot_x = 1;
 
    HYPRE_Int               i, l;

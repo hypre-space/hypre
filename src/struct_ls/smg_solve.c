@@ -75,7 +75,7 @@ hypre_SMGSolve( void               *smg_vdata,
    HYPRE_Real           *norms           = (smg_data -> norms);
    HYPRE_Real           *rel_norms       = (smg_data -> rel_norms);
 
-   HYPRE_Real            b_dot_b = 0, r_dot_r, eps = 0;
+   HYPRE_Real            b_dot_b = 1, r_dot_r, eps = 0;
    HYPRE_Real            e_dot_e = 0, x_dot_x = 1;
 
    HYPRE_Int             i, l;

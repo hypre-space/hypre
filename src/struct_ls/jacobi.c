@@ -201,7 +201,9 @@ hypre_StructJacobiSolve( void               *jacobi_vdata,
 
    //   hypre_StructVectorClearBoundGhostValues(x, 0); /* RDF: Shouldn't need this */
 
-   bsumsq = rsumsq = 0.0;
+   /* bsumsq starts at one since compilers may speculate the guarded divisions */
+   bsumsq = 1.0;
+   rsumsq = 0.0;
    if (tol > 0.0)
    {
       bsumsq = hypre_StructInnerProd( b, b );

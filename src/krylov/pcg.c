@@ -363,6 +363,7 @@ hypre_PCGSolve( void *pcg_vdata,
 
    HYPRE_Real      i_prod = 0.0;
    HYPRE_Real      i_prod_0 = 0.0;
+   HYPRE_Real      cf_denom = 1.0; /* nonzero since compilers may speculate the division */
    HYPRE_Real      cf_ave_0 = 0.0;
    HYPRE_Real      cf_ave_1 = 0.0;
    HYPRE_Real      weight;
@@ -540,6 +541,8 @@ hypre_PCGSolve( void *pcg_vdata,
       {
          i_prod_0 = gamma;
       }
+
+      if (cf_tol > 0.0) { cf_denom = i_prod_0; }
 
       if ( logging > 0 || print_level > 0 ) { norms[0] = hypre_sqrt(i_prod_0); }
    }
@@ -980,7 +983,7 @@ hypre_PCGSolve( void *pcg_vdata,
                break;
             }
          }
-         cf_ave_1 = hypre_pow(i_prod / i_prod_0, 1.0 / (2.0 * (HYPRE_Real) i) );
+         cf_ave_1 = hypre_pow(i_prod / cf_denom, 1.0 / (2.0 * (HYPRE_Real) i) );
 
          weight   = hypre_abs(cf_ave_1 - cf_ave_0);
          weight   = weight / hypre_max(cf_ave_1, cf_ave_0);
