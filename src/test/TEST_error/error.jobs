@@ -14,6 +14,10 @@ mpirun -np 2 ./ij -solver 1 -mg_max_iter 2 -difconv -c 0 0 0    > error.out.2
 mpirun -np 2 ./ij -solver 1 -mg_max_iter 2 -rlx 0 -w -1.0       > error.out.3
 mpirun -np 2 ./ij -solver 0 -mg_max_iter 2                      > error.out.4
 
+# Zero pivot in the coarse Gaussian elimination with a rank that owns no coarse rows.
+# All ranks must agree that the setup failed; otherwise, the solve hangs.
+mpirun -np 3 ./ij -n 2 2 1 -P 3 1 1 -c 1 -1 1 -rlx 7 -rlx_coarse 99 -mg_max_iter 1 > error.out.5
+
 # Test the HYPRE_GetErrorMessages() and HYPRE_SetPrintErrorVerbosity() routines
 mpirun -np 2 ./ij -solver 1 -mg_max_iter 2 -rlx 0 -w -1.0                 > error.out.10
 mpirun -np 2 ./ij -solver 0 -mg_max_iter 1 -ns 0 -nc 2                    > error.out.11

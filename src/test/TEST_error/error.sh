@@ -18,6 +18,7 @@ FILES="\
  ${TNAME}.out.2\
  ${TNAME}.out.3\
  ${TNAME}.out.4\
+ ${TNAME}.out.5\
  ${TNAME}.out.10\
  ${TNAME}.out.11\
  ${TNAME}.out.15\

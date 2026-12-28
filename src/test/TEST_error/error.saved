@@ -33,6 +33,13 @@ Iters       ||r||_2     conv.rate  ||r||_2/||b||_2
                 operator = 2.667344
                    cycle = 5.332187
 
+# Output file: error.out.5
+ Average Convergence Factor = 1.000000
+
+     Complexity:    grid = 1.500000
+                operator = 1.333333
+                   cycle = 2.333333
+
 # Output file: error.out.10
 
 
@@ -64,6 +71,9 @@ Iters       ||r||_2     conv.rate  ||r||_2/||b||_2
 0: hypre error in file "par_amg.c", line ###, error code = 20
 0: hypre error in file "par_amg_solve.c", line ###, error code = 256
 0: hypre error in file "par_amg_solve.c", line ###, error code = 256
+0: hypre error in file "par_amg_solve.c", line ###, error code = 256
+0: hypre error in file "par_gauss_elim.c", line ###, error code = 1 - Gaussian elimination setup failed!
+0: hypre error in file "par_gauss_elim.c", line ###, error code = 1 - Zero pivot in Gaussian elimination!
 0: hypre error in file "par_relax.c", line ###, error code = 1 - Hybrid GS relaxation doesn't support multicomponent vectors
 0: hypre error in file "par_relax.c", line ###, error code = 1 - Hybrid GS relaxation doesn't support multicomponent vectors
 0: hypre error in file "par_relax.c", line ###, error code = 1 - Hybrid GS relaxation doesn't support multicomponent vectors
