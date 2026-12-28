@@ -2943,7 +2943,7 @@ hypre_ParCSRMatrixUnion( hypre_ParCSRMatrix *A,
  *   is the same as that of the original matrix. A row is not scaled if the
  *   values after dropping (almost) cancel: the scale can then be very large,
  *   and a coarse matrix P^T A P contains its square. With the limit used here
- *   (fourth root of the machine epsilon), the sum of the magnitudes of a scaled
+ *   (HYPRE_REAL_ROOT4_EPSILON), the sum of the magnitudes of a scaled
  *   row is less than epsilon^(-1/4) times that of the row before dropping.
  * nrm_type: type of norm used for dropping with tol.
  * -- 0 = infinity-norm
@@ -3177,7 +3177,7 @@ hypre_ParCSRMatrixTruncate(hypre_ParCSRMatrix *A,
                row_sums[i] = row_sum;
             }
             /* scale row of A, but not if the kept entries (almost) cancel */
-            else if (rescale && hypre_abs(scale) > hypre_sqrt(hypre_sqrt(HYPRE_REAL_EPSILON)) * abs_sum)
+            else if (rescale && hypre_abs(scale) > HYPRE_REAL_ROOT4_EPSILON * abs_sum)
             {
                if (scale != row_sum)
                {
@@ -3314,7 +3314,7 @@ hypre_ParCSRMatrixTruncate(hypre_ParCSRMatrix *A,
                   num_lost_offd -= cnt_offd - A_offd_i[i];
 
                   /* scale row of A, but not if the kept entries (almost) cancel */
-                  if (rescale && hypre_abs(scale) > hypre_sqrt(hypre_sqrt(HYPRE_REAL_EPSILON)) * abs_sum)
+                  if (rescale && hypre_abs(scale) > HYPRE_REAL_ROOT4_EPSILON * abs_sum)
                   {
                      if (scale != row_sum)
                      {

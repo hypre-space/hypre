@@ -134,7 +134,7 @@ hypre_GPUKernelInterpTruncationPass0v1( hypre_DeviceItem &item,
    abs_sum = warp_allreduce_sum(item, abs_sum);
 
    /* no scaling if the kept entries (almost) cancel, see hypre_ParCSRMatrixTruncate */
-   if (hypre_abs(row_scal) > hypre_sqrt(hypre_sqrt(HYPRE_REAL_EPSILON)) * abs_sum)
+   if (hypre_abs(row_scal) > HYPRE_REAL_ROOT4_EPSILON * abs_sum)
    {
       row_scal = row_sum / row_scal;
    }
@@ -315,7 +315,7 @@ hypre_GPUKernelInterpTruncationPass1v1( hypre_DeviceItem &item,
    }
 
    /* no scaling if the kept entries (almost) cancel, see hypre_ParCSRMatrixTruncate */
-   if (hypre_abs(row_scal) > hypre_sqrt(hypre_sqrt(HYPRE_REAL_EPSILON)) * abs_sum)
+   if (hypre_abs(row_scal) > HYPRE_REAL_ROOT4_EPSILON * abs_sum)
    {
       row_scal = row_sum / row_scal;
    }
@@ -578,7 +578,7 @@ hypre_GPUKernelInterpTruncationv2( hypre_DeviceItem &item,
    abs_sum = warp_allreduce_sum(item, abs_sum);
 
    /* no scaling if the kept entries (almost) cancel, see hypre_ParCSRMatrixTruncate */
-   if (hypre_abs(row_scal) > hypre_sqrt(hypre_sqrt(HYPRE_REAL_EPSILON)) * abs_sum)
+   if (hypre_abs(row_scal) > HYPRE_REAL_ROOT4_EPSILON * abs_sum)
    {
       row_scal = row_sum / row_scal;
    }
