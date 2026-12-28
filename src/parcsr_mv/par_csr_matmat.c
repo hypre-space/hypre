@@ -9,6 +9,8 @@
 
 /*--------------------------------------------------------------------------
  * hypre_ParCSRMatMatDiagHost
+ *
+ * The rows of A and BT can have any order.
  *--------------------------------------------------------------------------*/
 
 HYPRE_Int
@@ -30,8 +32,9 @@ hypre_ParCSRMatMatDiagHost(hypre_ParCSRMatrix  *A,
    HYPRE_BigInt         *A_col_map_offd;
    HYPRE_BigInt         *BT_col_map_offd;
 
-   HYPRE_Int             i, kA, kB;
-   HYPRE_Complex         diag;
+   HYPRE_Int             num_cols_diag, num_cols_offd_A, num_cols_offd_BT;
+   HYPRE_Int            *offd_A2BT;
+   HYPRE_Int             i;
 
    /* Load pointers */
    BT_diag   = hypre_ParCSRMatrixDiag(BT);
@@ -56,55 +59,83 @@ hypre_ParCSRMatMatDiagHost(hypre_ParCSRMatrix  *A,
    BT_col_map_offd = hypre_ParCSRMatrixColMapOffd(BT);
    A_col_map_offd  = hypre_ParCSRMatrixColMapOffd(A);
 
+   num_cols_diag    = hypre_max(hypre_CSRMatrixNumCols(A_diag), hypre_CSRMatrixNumCols(BT_diag));
+   num_cols_offd_A  = hypre_CSRMatrixNumCols(A_offd);
+   num_cols_offd_BT = hypre_CSRMatrixNumCols(BT_offd);
+
+   /* Map the off-diagonal columns of A to those of BT (-1 if not present) */
+   offd_A2BT = hypre_TAlloc(HYPRE_Int, num_cols_offd_A, HYPRE_MEMORY_HOST);
+   for (i = 0; i < num_cols_offd_A; i++)
+   {
+      offd_A2BT[i] = hypre_BigBinarySearch(BT_col_map_offd, A_col_map_offd[i], num_cols_offd_BT);
+   }
+
    /* Compute C = diag(A .* BT) */
 #ifdef HYPRE_USING_OPENMP
-   #pragma omp parallel for private(i, kA, kB, diag)
+   #pragma omp parallel private(i)
 #endif
-   for (i = 0; i < num_rows; i++)
    {
-      /* Compute diagonal matrix contributions */
-      diag = 0.0;
-      for (kA = A_diag_i[i], kB = BT_diag_i[i];
-           kA < A_diag_i[i + 1] && kB < BT_diag_i[i + 1];)
+      /* Positions of the entries of the current row of BT */
+      HYPRE_Int     *marker_diag = hypre_TAlloc(HYPRE_Int, num_cols_diag, HYPRE_MEMORY_HOST);
+      HYPRE_Int     *marker_offd = hypre_TAlloc(HYPRE_Int, num_cols_offd_BT, HYPRE_MEMORY_HOST);
+      HYPRE_Int      col, kA, kB;
+      HYPRE_Complex  diag;
+
+      for (i = 0; i < num_cols_diag; i++)
       {
-         if (A_diag_j[kA] < BT_diag_j[kB])
-         {
-            kA++;
-         }
-         else if (A_diag_j[kA] > BT_diag_j[kB])
-         {
-            kB++;
-         }
-         else
-         {
-            diag += A_diag_a[kA] * BT_diag_a[kB];
-            kA++; kB++;
-         }
+         marker_diag[i] = -1;
+      }
+      for (i = 0; i < num_cols_offd_BT; i++)
+      {
+         marker_offd[i] = -1;
       }
 
-      /* Compute off-diagonal matrix contributions */
-      for (kA = A_offd_i[i], kB = BT_offd_i[i];
-           kA < A_offd_i[i + 1] && kB < BT_offd_i[i + 1];)
+#ifdef HYPRE_USING_OPENMP
+      #pragma omp for
+#endif
+      for (i = 0; i < num_rows; i++)
       {
-         if (A_col_map_offd[A_offd_j[kA]] < BT_col_map_offd[BT_offd_j[kB]])
+         diag = 0.0;
+
+         /* Compute diagonal matrix contributions */
+         for (kB = BT_diag_i[i]; kB < BT_diag_i[i + 1]; kB++)
          {
-            kA++;
+            marker_diag[BT_diag_j[kB]] = kB;
          }
-         else if (A_col_map_offd[A_offd_j[kA]] > BT_col_map_offd[BT_offd_j[kB]])
+         for (kA = A_diag_i[i]; kA < A_diag_i[i + 1]; kA++)
          {
-            kB++;
+            kB = marker_diag[A_diag_j[kA]];
+            if (kB >= BT_diag_i[i] && kB < BT_diag_i[i + 1])
+            {
+               diag += A_diag_a[kA] * BT_diag_a[kB];
+            }
          }
-         else
+
+         /* Compute off-diagonal matrix contributions */
+         for (kB = BT_offd_i[i]; kB < BT_offd_i[i + 1]; kB++)
          {
-            diag += A_offd_a[kA] * BT_offd_a[kB];
-            kA++; kB++;
+            marker_offd[BT_offd_j[kB]] = kB;
          }
+         for (kA = A_offd_i[i]; kA < A_offd_i[i + 1]; kA++)
+         {
+            col = offd_A2BT[A_offd_j[kA]];
+            kB  = (col >= 0) ? marker_offd[col] : -1;
+            if (kB >= BT_offd_i[i] && kB < BT_offd_i[i + 1])
+            {
+               diag += A_offd_a[kA] * BT_offd_a[kB];
+            }
+         }
+
+         C_diag_a[i] = diag;
+         C_diag_j[i] = i;
+         C_diag_i[i + 1] = i + 1;
       }
 
-      C_diag_a[i] = diag;
-      C_diag_j[i] = i;
-      C_diag_i[i + 1] = i + 1;
+      hypre_TFree(marker_diag, HYPRE_MEMORY_HOST);
+      hypre_TFree(marker_offd, HYPRE_MEMORY_HOST);
    }
+
+   hypre_TFree(offd_A2BT, HYPRE_MEMORY_HOST);
 
    return hypre_error_flag;
 }
