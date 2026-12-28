@@ -100,15 +100,21 @@ hypre_MGRBuildPFromWpDevice( hypre_ParCSRMatrix   *A,
                           hypre_CSRMatrixI(Wp_offd),
                           hypre_CSRMatrixI(P_offd));
 
-   /* Swap some pointers to avoid data copies */
-   hypre_CSRMatrixJ(hypre_ParCSRMatrixOffd(P))    = hypre_CSRMatrixJ(Wp_offd);
-   hypre_CSRMatrixData(hypre_ParCSRMatrixOffd(P)) = hypre_CSRMatrixData(Wp_offd);
-   hypre_CSRMatrixJ(Wp_offd)    = NULL;
-   hypre_CSRMatrixData(Wp_offd) = NULL;
-   /* hypre_ParCSRMatrixDeviceColMapOffd(P)    = hypre_ParCSRMatrixDeviceColMapOffd(Wp); */
-   /* hypre_ParCSRMatrixColMapOffd(P)          = hypre_ParCSRMatrixColMapOffd(Wp); */
-   /* hypre_ParCSRMatrixDeviceColMapOffd(Wp)   = NULL; */
-   /* hypre_ParCSRMatrixColMapOffd(Wp)         = NULL; */
+   /* Coarse-operator construction can use Wp after interpolation. */
+   hypre_TMemcpy(hypre_CSRMatrixJ(P_offd), hypre_CSRMatrixJ(Wp_offd),
+                 HYPRE_Int, hypre_CSRMatrixNumNonzeros(Wp_offd),
+                 HYPRE_MEMORY_DEVICE, HYPRE_MEMORY_DEVICE);
+   hypre_TMemcpy(hypre_CSRMatrixData(P_offd), hypre_CSRMatrixData(Wp_offd),
+                 HYPRE_Complex, hypre_CSRMatrixNumNonzeros(Wp_offd),
+                 HYPRE_MEMORY_DEVICE, HYPRE_MEMORY_DEVICE);
+
+   /* ParCSR column maps reside on the host even for device matrices.
+    * Initialize_v2 allocated P's map as zeros; copy Wp's global column
+    * numbering before creating the MPI communication package. */
+   hypre_ParCSRMatrixCopyColMapOffdToHost(Wp);
+   hypre_TMemcpy(hypre_ParCSRMatrixColMapOffd(P), hypre_ParCSRMatrixColMapOffd(Wp),
+                 HYPRE_BigInt, hypre_CSRMatrixNumCols(Wp_offd),
+                 HYPRE_MEMORY_HOST, HYPRE_MEMORY_HOST);
 
    /* Create communication package */
    hypre_MatvecCommPkgCreate(P);

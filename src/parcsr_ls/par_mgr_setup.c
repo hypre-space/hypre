@@ -235,9 +235,7 @@ hypre_MGRSetup( void               *mgr_vdata,
       }
 
       /* keep reserved coarse indexes to coarsest grid */
-      if (reserved_coarse_size > 0 &&
-          hypre_SolverSetup((hypre_Solver *)(mgr_data -> coarse_grid_solver)) ==
-          (HYPRE_PtrToSolverFcn) HYPRE_BoomerAMGSetup)
+      if (reserved_coarse_size > 0 && hypre_MGRCoarseGridSolverIsAMG(mgr_data))
       {
          HYPRE_BoomerAMGSetCPoints((mgr_data ->coarse_grid_solver), 25, reserved_coarse_size,
                                    reserved_coarse_indexes);
@@ -1464,17 +1462,20 @@ hypre_MGRSetup( void               *mgr_vdata,
 
    /* keep reserved coarse indexes to coarsest grid */
    if (reserved_coarse_size > 0 && lvl_to_keep_cpoints == 0 &&
-       hypre_SolverSetup((hypre_Solver *)(mgr_data -> coarse_grid_solver)) ==
-       (HYPRE_PtrToSolverFcn) HYPRE_BoomerAMGSetup)
+       hypre_MGRCoarseGridSolverIsAMG(mgr_data))
    {
+      /* Retain the user-provided fine-grid indices for subsequent setups. */
+      HYPRE_BigInt *coarse_indexes = hypre_TAlloc(HYPRE_BigInt, reserved_coarse_size,
+                                                  HYPRE_MEMORY_HOST);
       ilower = hypre_ParCSRMatrixFirstRowIndex(A_array[num_c_levels]);
       for (i = 0; i < reserved_coarse_size; i++)
       {
-         reserved_coarse_indexes[i] = (HYPRE_BigInt) (reserved_Cpoint_local_indexes[i] + ilower);
+         coarse_indexes[i] = (HYPRE_BigInt) reserved_Cpoint_local_indexes[i] + ilower;
       }
       HYPRE_BoomerAMGSetCPoints((mgr_data ->coarse_grid_solver),
                                 25, reserved_coarse_size,
-                                reserved_coarse_indexes);
+                                coarse_indexes);
+      hypre_TFree(coarse_indexes, HYPRE_MEMORY_HOST);
    }
 
    /* Setup coarse grid solver */
@@ -1484,8 +1485,7 @@ hypre_MGRSetup( void               *mgr_vdata,
 
    {
       hypre_Solver *cg_base   = (hypre_Solver *)(mgr_data -> coarse_grid_solver);
-      HYPRE_Int     cg_is_amg = (hypre_SolverSetup(cg_base) ==
-                                 (HYPRE_PtrToSolverFcn) HYPRE_BoomerAMGSetup);
+      HYPRE_Int     cg_is_amg = hypre_MGRCoarseGridSolverIsAMG(mgr_data);
 
       /* Reuse needs an existing setup: a BoomerAMG without a hierarchy is set up */
       if (use_default_cgrid_solver ||

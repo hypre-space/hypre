@@ -343,6 +343,11 @@ main(hypre_int argc, char *argv[])
 #endif
 
    HYPRE_Initialize();
+#if defined(HYPRE_USING_UMPIRE)
+   /* These small matrices need only a small pool per MPI rank. The library's
+    * 4 GiB default can exhaust a shared test GPU before any test runs. */
+   HYPRE_SetUmpireDevicePoolSize(64 * 1024 * 1024);
+#endif
 
 #if defined(HYPRE_USING_GPU)
    HYPRE_DeviceInitialize();

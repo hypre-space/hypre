@@ -9,6 +9,66 @@
 #define hypre_ParMGR_DATA_HEADER
 
 /*--------------------------------------------------------------------------
+ * hypre_MGRPCDData
+ *
+ * Internal data for MGR's PCD (pressure convection-diffusion) coarse grid
+ * correction. It is created by hypre_MGRCreate and destroyed with the parent
+ * MGR solver, and stays inert until the user supplies the pressure operators
+ * via HYPRE_MGRPCDSetOperators, which installs it as the coarse solver. Setting
+ * another coarse solver afterwards replaces it.
+ *
+ * Approximates the action of the inverse of MGR's coarse grid matrix
+ * (a Schur complement approximation for incompressible Navier-Stokes
+ * systems reduced onto the pressure unknowns) by
+ *
+ *    S^{-1} ~ schur_sign * Mp^{-1} Fp Ap^{-1}     (apply_order = 0, default)
+ *    S^{-1} ~ schur_sign * Ap^{-1} Fp Mp^{-1}     (apply_order = 1)
+ *
+ * The default sign is -1 for the negative Schur complement of [F B^T; B 0].
+ *
+ * where Ap, Fp, and Mp are the pressure Laplacian, convection-diffusion,
+ * and mass matrices supplied by the user on the same parallel partitioning
+ * as MGR's coarsest grid.
+ *
+ * The Ap^{-1} and Mp^{-1} actions are pluggable: users may inject arbitrary
+ * (caller-owned) solver objects via HYPRE_MGRPCDSetApSolver and
+ * HYPRE_MGRPCDSetMpSolver. Injected solvers are set up on the
+ * corresponding operator at every MGR setup, unless their base hypre_Solver
+ * setup-reuse flag is raised (hypre_SolverSetSetupReuse), as for other MGR
+ * solvers. Defaults when not injected: BoomerAMG for Ap (owned) and a
+ * (lumped) mass diagonal scaling for Mp.
+ *--------------------------------------------------------------------------*/
+
+typedef struct
+{
+   /* Base solver data structure (must be first) */
+   hypre_Solver         base;
+
+   /* User-provided operators (not owned) */
+   hypre_ParCSRMatrix  *Fp;              /* pressure convection-diffusion */
+   hypre_ParCSRMatrix  *Ap;              /* pressure Laplacian */
+   hypre_ParCSRMatrix  *Mp;              /* pressure mass matrix */
+
+   /* Options */
+   HYPRE_Int            apply_order;     /* see above */
+   HYPRE_Int            mass_inv_type;   /* internal Mp^{-1} when no solver is
+                                            injected. 0: lumped; 1: diag(Mp) */
+   HYPRE_Int            schur_sign;      /* -1 (default) or +1 */
+
+   /* Sub-solvers, called through their base callbacks. Ap: injected (not
+    * owned) or internal default BoomerAMG (owned). Mp: injected (not owned);
+    * when absent, the (lumped) mass diagonal scaling below is used */
+   HYPRE_Solver         ap_solver;
+   HYPRE_Int            ap_solver_owned;
+   HYPRE_Solver         mp_solver;
+
+   /* Internal data (owned) */
+   hypre_ParVector     *mass_diag;       /* (lumped) mass diagonal */
+   hypre_ParVector     *z_work;
+   hypre_ParVector     *w_work;
+} hypre_MGRPCDData;
+
+/*--------------------------------------------------------------------------
  * hypre_ParMGRData
  *--------------------------------------------------------------------------*/
 
@@ -155,7 +215,28 @@ typedef struct
 
    /* Data for Gaussian elimination F-relaxation */
    hypre_ParAMGData    **GSElimData;
+
+   /* PCD (pressure convection-diffusion) coarse grid correction data;
+    * created by hypre_MGRCreate and configured via HYPRE_MGRPCDSet*. Never NULL;
+    * owned by MGR and destroyed with it. */
+   hypre_MGRPCDData     *pcd_data;
 } hypre_ParMGRData;
+
+/* In mixed precision the callback supplied to MGR may be a dispatcher.
+ * The solver object's own setup callback identifies BoomerAMG at this precision. */
+static inline HYPRE_Int
+hypre_MGRCoarseGridSolverIsAMG(const hypre_ParMGRData *mgr_data)
+{
+   const hypre_Solver *base = (const hypre_Solver *) mgr_data->coarse_grid_solver;
+
+   return base && hypre_SolverSetup(base) == (HYPRE_PtrToSolverFcn) HYPRE_BoomerAMGSetup;
+}
+
+static inline HYPRE_Int
+hypre_MGRCoarseGridSolverIsPCD(const hypre_ParMGRData *mgr_data)
+{
+   return mgr_data->coarse_grid_solver == (HYPRE_Solver) mgr_data->pcd_data;
+}
 
 /*--------------------------------------------------------------------------
  * hypre_MGRRelaxData

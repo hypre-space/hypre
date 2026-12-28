@@ -248,12 +248,18 @@ distclean:
 	rm -rf ./config.status
 	rm -rf ./HYPRE_config.h
 
+# Pass files as arguments (not via "etags -") so that both the Emacs and the
+# Universal/Exuberant Ctags versions of etags work. Appending (-a) is needed since
+# xargs may split the file list over several etags calls.
 tags:
-	@find . -name "*.c" -o -name "*.C" -o -name "*.h" -o \
-	-name "*.c??" -o -name "*.h??" -o -name "*.f" | etags -
+	@rm -f TAGS
+	@find . \( -name "*.c" -o -name "*.C" -o -name "*.h" -o \
+		  -name "*.c??" -o -name "*.h??" -o -name "*.f" \) -type f -print \
+	| xargs etags -a
 
 tagsnomup:
+	@rm -f TAGS
 	@find . \( -name "*.c" -o -name "*.C" -o -name "*.h" -o \
-		  -name "*.c??" -o -name "*.h??" -o -name "*.f" \) -type f \
+		  -name "*.c??" -o -name "*.h??" -o -name "*.f" \) -type f -print \
 	| grep -vE 'mup_|mup.h' \
-	| etags -
+	| xargs etags -a

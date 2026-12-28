@@ -37,4 +37,13 @@ typedef struct
 #define hypre_SolverSetSetupReuse(data)  ((data) -> is_setup = 2)
 #define hypre_SolverSetupReuseRequested(data) ((data) -> is_setup > 1)
 
+/* Install the base callbacks and mark the solver as not set up */
+#define hypre_SolverSetCallbacks(data, setup_fn, solve_fn, destroy_fn) \
+   do { \
+      hypre_SolverSetup(data)   = (HYPRE_PtrToSolverFcn)  (setup_fn); \
+      hypre_SolverSolve(data)   = (HYPRE_PtrToSolverFcn)  (solve_fn); \
+      hypre_SolverDestroy(data) = (HYPRE_PtrToDestroyFcn) (destroy_fn); \
+      hypre_SolverResetIsSetup(data); \
+   } while (0)
+
 #endif /* HYPRE_BASE_SOLVER_HEADER */

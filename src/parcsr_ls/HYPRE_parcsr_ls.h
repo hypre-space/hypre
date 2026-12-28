@@ -406,6 +406,13 @@ HYPRE_Int HYPRE_BoomerAMGSetMeasureType(HYPRE_Solver solver,
                                         HYPRE_Int    measure_type);
 
 HYPRE_Int HYPRE_BoomerAMGGetMeasureType ( HYPRE_Solver solver, HYPRE_Int *measure_type );
+
+/**
+ * (Optional) Controls hierarchy setup. The default value 1 builds the hierarchy.
+ * Value 0 skips setup and reuses a previously built hierarchy. Use 0 only after
+ * successful setup while the operator values and partitioning remain unchanged;
+ * restore 1 before setting up a changed operator.
+ **/
 HYPRE_Int HYPRE_BoomerAMGSetSetupType ( HYPRE_Solver solver, HYPRE_Int setup_type );
 
 /**
@@ -947,7 +954,7 @@ HYPRE_Int HYPRE_BoomerAMGSetRelaxWeight(HYPRE_Solver  solver,
  * Values for \e relax_weight are
  *    - > 0  : this assigns the given relaxation weight on all levels
  *    - = 0  : the weight is determined on each level with the estimate
- *             \f$3 \over {4\|D^{-1/2}AD^{-1/2}\|}\f$, where \f$D\f$ is the diagonal of \f$A\f$
+ *             \f$4 \over {3\|D^{-1/2}AD^{-1/2}\|_\infty}\f$, where \f$D\f$ is the diagonal of \f$A\f$
  *             (this should only be used with Jacobi)
  *    - = -k : the relaxation weight is determined with at most k CG steps on each level
  *             (this should only be used for symmetric positive definite problems)
@@ -2857,7 +2864,9 @@ HYPRE_Int HYPRE_AMSGetNumIterations(HYPRE_Solver  solver,
                                     HYPRE_Int    *num_iterations);
 
 /**
- * Returns the norm of the final relative residual.
+ * Returns the norm of the final relative residual. The residual norms are
+ * only computed when the maximum number of iterations is larger than 1 and
+ * the tolerance or the print level is positive; otherwise this returns 0.
  **/
 HYPRE_Int HYPRE_AMSGetFinalRelativeResidualNorm(HYPRE_Solver  solver,
                                                 HYPRE_Real   *rel_resid_norm);
@@ -3117,7 +3126,9 @@ HYPRE_Int HYPRE_ADSGetNumIterations(HYPRE_Solver  solver,
                                     HYPRE_Int    *num_iterations);
 
 /**
- * Returns the norm of the final relative residual.
+ * Returns the norm of the final relative residual. The residual norms are
+ * only computed when the maximum number of iterations is larger than 1 and
+ * the tolerance or the print level is positive; otherwise this returns 0.
  **/
 HYPRE_Int HYPRE_ADSGetFinalRelativeResidualNorm(HYPRE_Solver  solver,
                                                 HYPRE_Real   *rel_resid_norm);
@@ -4014,7 +4025,7 @@ HYPRE_ParCSRHybridSetRelaxOrder(HYPRE_Solver solver,
  * Values for \e relax_wt are
  *    - > 0  : this assigns the given relaxation weight on all levels
  *    - = 0  : the weight is determined on each level with the estimate
- *             \f$3 \over {4\|D^{-1/2}AD^{-1/2}\|}\f$, where \f$D\f$ is the diagonal of \f$A\f$
+ *             \f$4 \over {3\|D^{-1/2}AD^{-1/2}\|_\infty}\f$, where \f$D\f$ is the diagonal of \f$A\f$
  *             (this should only be used with Jacobi)
  *    - = -k : the relaxation weight is determined with at most k CG steps on each level
  *             (this should only be used for symmetric positive definite problems)
@@ -4927,16 +4938,18 @@ HYPRE_Int HYPRE_MGRBuildAff(HYPRE_ParCSRMatrix A,
                             HYPRE_ParCSRMatrix *A_ff);
 
 /**
- * (Optional) Set the coarse grid solver.
- * The default, if not set, is BoomerAMG with default options.
+ * (Optional) Set a caller-owned coarse grid solver. The solver must embed
+ * hypre_Solver as its first member and have both setup and solve functions.
+ * Passing a NULL solver restores the default BoomerAMG solver and ignores
+ * the two functions. Either choice replaces an active PCD coarse solver.
+ * Call \e HYPRE_MGRSetup after changing the coarse solver.
  *
  * MGR calls the setup and solve functions that belong to the coarse grid solver
  * object itself (e.g., HYPRE_BoomerAMGSetup and HYPRE_BoomerAMGSolve for a
  * BoomerAMG object). The solve and setup arguments of this function are ignored,
  * so passing different functions has no effect. Accepted objects are BoomerAMG,
- * ILU, FSAI, Schwarz, the Krylov solvers, and the MGR direct solver. Solvers
- * that have no object (e.g., HYPRE_ParCSRDiagScale with a NULL solver) are
- * rejected with an error.
+ * ILU, FSAI, Schwarz, the Krylov solvers, and the MGR direct solver. Objectless
+ * solvers such as HYPRE_ParCSRDiagScale cannot be installed.
  *
  * @param solver [IN] MGR solver/preconditioner object
  * @param coarse_grid_solver_solve [IN] unused (kept for backward compatibility)
@@ -5152,6 +5165,104 @@ HYPRE_MGRSetGlobalSmootherAtLevel( HYPRE_Solver  solver,
                                    HYPRE_Int     level );
 
 /**
+ * Set the pressure-space operators for MGR's PCD (pressure
+ * convection-diffusion) coarse grid correction and install it as the coarse
+ * grid solver, replacing any other coarse solver.
+ *
+ * PCD approximates the inverse of MGR's coarse grid matrix (a Schur
+ * complement approximation for incompressible Navier-Stokes systems reduced
+ * onto the pressure unknowns) by \f$ S^{-1} \approx -M_p^{-1} F_p A_p^{-1} \f$
+ * (see \e HYPRE_MGRPCDSetApplyOrder and \e HYPRE_MGRPCDSetSchurSign),
+ * applied as a linear preconditioner with zero initial correction. The matrices
+ * are not owned by MGR and must remain valid through setup and solve. They
+ * must match the communicator, row and column partitions, and memory
+ * location of MGR's coarse grid matrix.
+ * Setup rebuilds internally owned components even when matrix addresses are
+ * unchanged. Passing three NULL operators removes an active PCD solver
+ * and restores the default coarse solver. Injected solvers and options
+ * are retained. Calling \e HYPRE_MGRSetCoarseSolver replaces PCD. Call
+ * this function again to reinstall it.
+ *
+ * After changing PCD operators, solvers, or the mass inverse type, MGR solve
+ * returns an error until the next successful \e HYPRE_MGRSetup.
+ * With a single MGR level (no coarsening), MGR applies PCD once, ignoring
+ * the initial guess, maximum iteration count, and tolerance.
+ *
+ * @param solver [IN] MGR solver/preconditioner object.
+ * @param Fp [IN] pressure convection-diffusion matrix
+ *                \f$F_p = M_p/\Delta t + N_p(u) + \nu A_p\f$.
+ * @param Ap [IN] pressure Laplacian matrix.
+ * @param Mp [IN] pressure mass matrix.
+ **/
+HYPRE_Int HYPRE_MGRPCDSetOperators( HYPRE_Solver solver,
+                                    HYPRE_ParCSRMatrix Fp,
+                                    HYPRE_ParCSRMatrix Ap,
+                                    HYPRE_ParCSRMatrix Mp );
+
+/**
+ * (Optional) Set a caller-owned solver for the pressure Laplacian
+ * (\f$A_p\f$) solves of the PCD coarse grid correction. When not set,
+ * the default is one BoomerAMG V-cycle.
+ * For a pure-Neumann Ap, fix one pressure value or supply
+ * a solver suited to singular systems.
+ *
+ * Injected solvers must embed hypre_Solver as their first member and provide
+ * setup and solve callbacks. They control their own setup reuse. For an
+ * injected BoomerAMG solver with unchanged Ap, call
+ * HYPRE_BoomerAMGSetSetupType(ap_solver, 0) after the first successful setup
+ * to retain the hierarchy across MGR setups. Restore setup type 1 before
+ * setting up a changed Ap. The internal default Ap solver is rebuilt each time.
+ * Passing NULL restores the internal default at the next setup.
+ *
+ * @param solver [IN] MGR solver/preconditioner object.
+ * @param ap_solver [IN] solver object (caller-owned).
+ **/
+HYPRE_Int HYPRE_MGRPCDSetApSolver( HYPRE_Solver solver,
+                                   HYPRE_Solver ap_solver );
+
+/**
+ * (Optional) Set a caller-owned solver for the pressure mass matrix
+ * (\f$M_p\f$) solves of the PCD coarse grid correction, with the same
+ * setup semantics as \e HYPRE_MGRPCDSetApSolver. When absent,
+ * a (lumped) mass diagonal scaling is used (see
+ * \e HYPRE_MGRPCDSetMassInvType).
+ *
+ * @param solver [IN] MGR solver/preconditioner object.
+ * @param mp_solver [IN] solver object (caller-owned).
+ **/
+HYPRE_Int HYPRE_MGRPCDSetMpSolver( HYPRE_Solver solver,
+                                   HYPRE_Solver mp_solver );
+
+/**
+ * (Optional) Set the application order of the PCD coarse grid correction:
+ *
+ *    - 0 : \f$ u = s M_p^{-1} F_p A_p^{-1} f \f$ (default)
+ *    - 1 : \f$ u = s A_p^{-1} F_p M_p^{-1} f \f$
+ *
+ * The sign \f$s\f$ is set by \e HYPRE_MGRPCDSetSchurSign.
+ **/
+HYPRE_Int HYPRE_MGRPCDSetApplyOrder( HYPRE_Solver solver,
+                                     HYPRE_Int apply_order );
+
+/**
+ * (Optional) Set the type of approximate mass matrix inverse used when no
+ * \f$M_p\f$ solver is injected:
+ *
+ *    - 0 : lumped mass (row sums of \f$M_p\f$, default)
+ *    - 1 : diagonal of \f$M_p\f$
+ **/
+HYPRE_Int HYPRE_MGRPCDSetMassInvType( HYPRE_Solver solver,
+                                      HYPRE_Int mass_inv_type );
+
+/**
+ * Set the Schur complement sign convention for PCD: -1 (default) or +1.
+ * Positive pressure operators require -1 for the negative Schur complement of
+ * \f$ \begin{bmatrix} F & B^T \\ B & 0 \end{bmatrix} \f$. Use +1
+ * when the coarse operator follows the positive Schur complement convention.
+ **/
+HYPRE_Int HYPRE_MGRPCDSetSchurSign( HYPRE_Solver solver, HYPRE_Int schur_sign );
+
+/**
  * (Optional) Return the number of MGR iterations.
  **/
 HYPRE_Int
@@ -5160,6 +5271,9 @@ HYPRE_MGRGetNumIterations( HYPRE_Solver solver,
 
 /**
  * (Optional) Return the relative residual for the coarse level system.
+ * With a single MGR level this is the final relative residual norm.
+ * In a multilevel cycle with a non-AMG coarse solver, the factor is zero
+ * unless MGR solve printing, coarse solver printing, or logging is enabled.
  **/
 HYPRE_Int
 HYPRE_MGRGetCoarseGridConvergenceFactor( HYPRE_Solver solver,
