@@ -3,6 +3,43 @@
 #
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 
+# Run regression scripts beside their fixtures in the build tree so independent
+# builds never write test output into the source tree.
+function(hypre_copy_test_files dst_dir)
+  set(src_dir "${CMAKE_CURRENT_FUNCTION_LIST_DIR}")
+  if(src_dir STREQUAL dst_dir)
+    return()
+  endif()
+
+  set(test_files runtest.sh runcheck.sh checktest.sh cleantest.sh)
+  foreach(dir TEST_ij TEST_struct TEST_sstruct TEST_unit)
+    file(GLOB_RECURSE files RELATIVE "${src_dir}" "${src_dir}/${dir}/*")
+    list(FILTER files EXCLUDE REGEX "\\.(err|out)[^/]*$")
+    list(APPEND test_files ${files})
+  endforeach()
+
+  foreach(file IN LISTS test_files)
+    get_filename_component(parent "${dst_dir}/${file}" DIRECTORY)
+    file(MAKE_DIRECTORY "${parent}")
+    file(COPY_FILE "${src_dir}/${file}" "${dst_dir}/${file}" ONLY_IF_DIFFERENT)
+  endforeach()
+endfunction()
+
+# CTest and the test targets rerun this file in script mode to pick up edits
+# without reconfiguring, including changes that preserve timestamps.
+if(CMAKE_SCRIPT_MODE_FILE)
+  if(NOT DST_DIR)
+    message(FATAL_ERROR "Test file refresh requires DST_DIR")
+  endif()
+  hypre_copy_test_files("${DST_DIR}")
+  return()
+endif()
+
+hypre_copy_test_files("${CMAKE_CURRENT_BINARY_DIR}")
+set(HYPRE_COPY_TEST_FILES
+  ${CMAKE_COMMAND} "-DDST_DIR=${CMAKE_CURRENT_BINARY_DIR}" -P "${CMAKE_CURRENT_LIST_FILE}"
+)
+
 add_definitions (-DHYPRE_TIMING)
 
 if (MSVC)
@@ -65,18 +102,6 @@ install(TARGETS ${HYPRE_TEST_DRIVER_TARGETS} RUNTIME DESTINATION bin)
 # Copy test input files
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/TEST_sstruct/sstruct.in.default
                ${CMAKE_CURRENT_BINARY_DIR}/sstruct.in.default COPYONLY)
-
-# Keep regression scripts, fixtures, and all generated test output in the build
-# tree. runtest.sh executes jobs beside the selected .sh file; passing source
-# paths writes into the checkout and makes independent backend runs collide.
-# The copy is made at configure time and refreshed before every test run below,
-# so that edited scripts, jobs, and saved outputs are used without reconfiguring.
-set(HYPRE_COPY_TEST_FILES
-  ${CMAKE_COMMAND}
-  "-DDST_DIR=${CMAKE_CURRENT_BINARY_DIR}"
-  -P "${CMAKE_CURRENT_SOURCE_DIR}/CopyTestFiles.cmake"
-)
-execute_process(COMMAND ${HYPRE_COPY_TEST_FILES} COMMAND_ERROR_IS_FATAL ANY)
 
 # Add check target
 find_program(BASH_PROGRAM bash)
