@@ -115,7 +115,7 @@ hypre_CSRSpGemmRownnzUpperboundDevice( HYPRE_Int  m,
    HYPRE_Real t1 = hypre_MPI_Wtime();
 #endif
 
-   char *d_rf = hypre_TAlloc(char, m, HYPRE_MEMORY_DEVICE);
+   char *d_rf = hypre_CTAlloc(char, m, HYPRE_MEMORY_DEVICE);
 
    const HYPRE_Int binned = hypre_HandleSpgemmBinned(hypre_handle());
 

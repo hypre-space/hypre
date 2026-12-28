@@ -542,8 +542,9 @@ hypre_spgemm_numeric( hypre_DeviceItem                 &item,
 
       if (FAILED_SYMBL)
       {
-         /* when symb mult was failed, save (exact) row nnz */
-         if ((valid_ptr) && lane_id == 0)
+         /* when symb mult was failed, save (exact) row nnz
+          * rows of A with a single entry skip the hash tables and are already exact */
+         if ((valid_ptr) && lane_id == 0 && iend_a != istart_a + 1)
          {
             rc[ii] = jsum;
          }
@@ -723,7 +724,7 @@ hypre_spgemm_copy_from_Cext_into_C( hypre_DeviceItem    &item,
    const HYPRE_Int group_id = get_group_id(item);
    /* group id in the grid */
 #if defined(HYPRE_USING_SYCL)
-   const HYPRE_Int grid_group_id = item.get_group_range(2) * get_num_groups(item) + group_id;
+   const HYPRE_Int grid_group_id = item.get_group(2) * get_num_groups(item) + group_id;
 #else
    const HYPRE_Int grid_group_id = blockIdx.x * get_num_groups(item) + group_id;
 #endif
@@ -787,10 +788,11 @@ hypre_CSRSpGemmNumerPostCopyDevice( HYPRE_Int       m,
 
       /* copy to the final C */
       const HYPRE_Int num_groups_per_block = hypre_spgemm_get_num_groups_per_block<GROUP_SIZE>();
-      dim3 bDim(GROUP_SIZE, 1, num_groups_per_block);
 #if defined(HYPRE_USING_SYCL)
-      dim3 gDim(1, 1, (m + bDim.get(2) - 1) / bDim.get(2) );
+      dim3 bDim(num_groups_per_block, 1, GROUP_SIZE);
+      dim3 gDim(1, 1, (m + bDim.get(0) - 1) / bDim.get(0) );
 #else
+      dim3 bDim(GROUP_SIZE, 1, num_groups_per_block);
       dim3 gDim( (m + bDim.z - 1) / bDim.z );
 #endif
 

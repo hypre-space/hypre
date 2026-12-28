@@ -279,16 +279,17 @@ HYPRE_Int hypre_SpGemmCreateBins( HYPRE_Int  m,
    char *d_bin_key = hypre_TAlloc(char, m, HYPRE_MEMORY_DEVICE);
 
 #if defined(HYPRE_USING_SYCL)
-   HYPRE_ONEDPL_CALL( std::transform,
-                      d_rc,
-                      d_rc + m,
-                      d_bin_key,
-                      spgemm_bin_op<HYPRE_Int>(s, t, u) );
-
    if (!d_rc_indice_in)
    {
       hypre_SequenceSycl(d_rc_indice, d_rc_indice + m, 0);
    }
+
+   /* the size of the ith row is d_rc[d_rc_indice[i]] */
+   HYPRE_ONEDPL_CALL( std::transform,
+                      oneapi::dpl::make_permutation_iterator(d_rc, d_rc_indice),
+                      oneapi::dpl::make_permutation_iterator(d_rc, d_rc_indice) + m,
+                      d_bin_key,
+                      spgemm_bin_op<HYPRE_Int>(s, t, u) );
 
    hypre_StableSortByKeySycl(d_bin_key, d_bin_key + m, d_rc_indice);
 
@@ -299,16 +300,17 @@ HYPRE_Int hypre_SpGemmCreateBins( HYPRE_Int  m,
                       oneapi::dpl::counting_iterator<HYPRE_Int>(num_bins + 2),
                       d_bin_ptr );
 #else
-   HYPRE_THRUST_CALL( transform,
-                      d_rc,
-                      d_rc + m,
-                      d_bin_key,
-                      spgemm_bin_op<HYPRE_Int>(s, t, u) );
-
    if (!d_rc_indice_in)
    {
       HYPRE_THRUST_CALL( sequence, d_rc_indice, d_rc_indice + m);
    }
+
+   /* the size of the ith row is d_rc[d_rc_indice[i]] */
+   HYPRE_THRUST_CALL( transform,
+                      thrust::make_permutation_iterator(d_rc, d_rc_indice),
+                      thrust::make_permutation_iterator(d_rc, d_rc_indice) + m,
+                      d_bin_key,
+                      spgemm_bin_op<HYPRE_Int>(s, t, u) );
 
    HYPRE_THRUST_CALL( stable_sort_by_key, d_bin_key, d_bin_key + m, d_rc_indice );
 

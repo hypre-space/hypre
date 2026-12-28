@@ -191,8 +191,6 @@ hypre_CSRSpGemmNumerWithRownnzUpperboundDevice( HYPRE_Int       m,
                                                 HYPRE_Int      *nnzC_out )
 
 {
-   HYPRE_UNUSED_VAR(exact_rownnz);
-
 #ifdef HYPRE_PROFILE
    hypre_profile_times[HYPRE_TIMER_ID_SPGEMM_NUMERIC] -= hypre_MPI_Wtime();
 #endif
@@ -210,12 +208,14 @@ hypre_CSRSpGemmNumerWithRownnzUpperboundDevice( HYPRE_Int       m,
    if (binned)
    {
       hypre_CSRSpGemmNumerWithRownnzUpperboundBinnedDevice
-      (m, k, n, d_ia, d_ja, d_a, d_ib, d_jb, d_b, d_rc, 1, d_ic_out, d_jc_out, d_c_out, nnzC_out);
+      (m, k, n, d_ia, d_ja, d_a, d_ib, d_jb, d_b, d_rc, exact_rownnz, d_ic_out, d_jc_out, d_c_out,
+       nnzC_out);
    }
    else
    {
       hypre_CSRSpGemmNumerWithRownnzUpperboundNoBinDevice
-      (m, k, n, d_ia, d_ja, d_a, d_ib, d_jb, d_b, d_rc, 1, d_ic_out, d_jc_out, d_c_out, nnzC_out);
+      (m, k, n, d_ia, d_ja, d_a, d_ib, d_jb, d_b, d_rc, exact_rownnz, d_ic_out, d_jc_out, d_c_out,
+       nnzC_out);
    }
 
 #ifdef HYPRE_SPGEMM_TIMING
