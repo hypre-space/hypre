@@ -1042,7 +1042,15 @@ hypre_ParVectorToVectorAll_v2( hypre_ParVector *par_v,
    hypre_MPI_Comm_rank(comm, &my_id);
 
    local_size = (HYPRE_Int)(last_index - first_index + 1);
-   if (hypre_GetActualMemLocation(hypre_ParVectorMemoryLocation(par_v)) !=
+   if (num_procs == 1)
+   {
+      /* Avoid sending to self, including in sequential builds. */
+      return (local_size) ? hypre_SeqVectorCloneDeep_v2(hypre_ParVectorLocalVector(par_v),
+                                                        memory_location) : NULL;
+   }
+
+   /* Only ranks with entries need a host copy. */
+   if (local_size && hypre_GetActualMemLocation(hypre_ParVectorMemoryLocation(par_v)) !=
        hypre_GetActualMemLocation(HYPRE_MEMORY_HOST))
    {
       local_vector = hypre_SeqVectorCloneDeep_v2(hypre_ParVectorLocalVector(par_v),

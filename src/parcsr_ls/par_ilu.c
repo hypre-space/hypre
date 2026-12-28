@@ -27,9 +27,7 @@ hypre_ILUCreate( void )
    base     = (hypre_Solver*) ilu_data;
 
    /* Set base solver function pointers */
-   hypre_SolverSetup(base)   = (HYPRE_PtrToSolverFcn)  HYPRE_ILUSetup;
-   hypre_SolverSolve(base)   = (HYPRE_PtrToSolverFcn)  HYPRE_ILUSolve;
-   hypre_SolverDestroy(base) = (HYPRE_PtrToDestroyFcn) HYPRE_ILUDestroy;
+   hypre_SolverSetCallbacks(base, HYPRE_ILUSetup, HYPRE_ILUSolve, HYPRE_ILUDestroy);
 
 #if defined(HYPRE_USING_GPU)
    hypre_ParILUDataAperm(ilu_data)                        = NULL;
@@ -3567,6 +3565,8 @@ hypre_NSHCreate( void )
    hypre_ParNSHData  *nsh_data;
 
    nsh_data = hypre_CTAlloc(hypre_ParNSHData,  1, HYPRE_MEMORY_HOST);
+
+   hypre_SolverSetCallbacks(&nsh_data->base, hypre_NSHSetup, hypre_NSHSolve, hypre_NSHDestroy);
 
    /* general data */
    hypre_ParNSHDataMatA(nsh_data)                  = NULL;
