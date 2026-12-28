@@ -52,6 +52,7 @@ hypre_SSAMGCreate( hypre_MPI_Comm comm )
    /* initialize */
    (ssamg_data -> nparts)           = -1;
    (ssamg_data -> num_levels)       = -1;
+   (ssamg_data -> usr_set_dxyz)     = 0;
    for (d = 0; d < HYPRE_MAXDIM; d++)
    {
       (ssamg_data -> dxyz[d])       = NULL;
@@ -238,14 +239,34 @@ hypre_SSAMGSetDxyz( void        *ssamg_vdata,
 {
    hypre_SSAMGData *ssamg_data = (hypre_SSAMGData *) ssamg_vdata;
 
-   HYPRE_Int        part;
+   HYPRE_Int        d, part;
 
-   for (part = 0; part < nparts; part++)
+   if ((nparts <= 0) || (dxyz == NULL))
    {
-      (ssamg_data -> dxyz[part][0]) = dxyz[part][0];
-      (ssamg_data -> dxyz[part][1]) = dxyz[part][1];
-      (ssamg_data -> dxyz[part][2]) = dxyz[part][2];
+      hypre_error_in_arg((dxyz == NULL) ? 3 : 2);
+      return hypre_error_flag;
    }
+
+   if ((hypre_SSAMGDataNParts(ssamg_data) > 0) &&
+       (hypre_SSAMGDataNParts(ssamg_data) != nparts))
+   {
+      hypre_error_in_arg(2);
+      return hypre_error_flag;
+   }
+
+   for (d = 0; d < HYPRE_MAXDIM; d++)
+   {
+      if ((ssamg_data -> dxyz[d]) == NULL)
+      {
+         (ssamg_data -> dxyz[d]) = hypre_CTAlloc(HYPRE_Real, nparts, HYPRE_MEMORY_HOST);
+      }
+      for (part = 0; part < nparts; part++)
+      {
+         (ssamg_data -> dxyz[d][part]) = dxyz[part][d];
+      }
+   }
+   (ssamg_data -> nparts)       = nparts;
+   (ssamg_data -> usr_set_dxyz) = 1;
 
    return hypre_error_flag;
 }

@@ -34,6 +34,7 @@ typedef struct hypre_SSAMGData_struct
    HYPRE_Int               interp_type;        /* interp type flag */
    HYPRE_Real              usr_relax_weight;   /* user relax weight */
    HYPRE_Int               usr_set_rweight;    /* user sets relax weight */
+   HYPRE_Int               usr_set_dxyz;       /* user sets grid spacing */
    HYPRE_Real             *dxyz[HYPRE_MAXDIM]; /* nparts array used to determine cdir */
 
    /* Coarse solver data */
@@ -112,6 +113,7 @@ typedef struct hypre_SSAMGData_struct
 #define hypre_SSAMGDataLogging(ssamg_data)         ((ssamg_data) -> logging)
 #define hypre_SSAMGDataDxyz(ssamg_data)            ((ssamg_data) -> dxyz)
 #define hypre_SSAMGDataDxyzD(ssamg_data, d)        ((ssamg_data) -> dxyz[d])
+#define hypre_SSAMGDataUsrSetDxyz(ssamg_data)      ((ssamg_data) -> usr_set_dxyz)
 #define hypre_SSAMGDataActivel(ssamg_data)         ((ssamg_data) -> active_l)
 #define hypre_SSAMGDataGridl(ssamg_data)           ((ssamg_data) -> grid_l)
 #define hypre_SSAMGDataAl(ssamg_data)              ((ssamg_data) -> A_l)
