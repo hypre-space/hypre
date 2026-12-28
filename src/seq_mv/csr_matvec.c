@@ -14,23 +14,23 @@
 #include "_hypre_seq_mv.h"
 
 /*--------------------------------------------------------------------------
- * hypre_csr_matvec_row_multivec
+ * hypre_CSRMatrixMatvecRowBlock4
  *--------------------------------------------------------------------------*/
 
 /* Accumulate y[row, 0:num_vectors] += A[row, :] * x in vector blocks of 4
  * to reuse A_data/A_j loads while preserving per-vector accumulation order. */
 static inline void
-hypre_csr_matvec_row_multivec( HYPRE_Int            row_start,
-                               HYPRE_Int            row_end,
-                               const HYPRE_Int     *A_j,
-                               const HYPRE_Complex *A_data,
-                               HYPRE_Int            num_vectors,
-                               const HYPRE_Complex *x_data,
-                               HYPRE_Int            idxstride_x,
-                               HYPRE_Int            vecstride_x,
-                               HYPRE_Complex       *y_data,
-                               HYPRE_Int            yidx,
-                               HYPRE_Int            vecstride_y )
+hypre_CSRMatrixMatvecRowBlock4( HYPRE_Int            row_start,
+                                HYPRE_Int            row_end,
+                                const HYPRE_Int     *A_j,
+                                const HYPRE_Complex *A_data,
+                                HYPRE_Int            num_vectors,
+                                const HYPRE_Complex *x_data,
+                                HYPRE_Int            idxstride_x,
+                                HYPRE_Int            vecstride_x,
+                                HYPRE_Complex       *y_data,
+                                HYPRE_Int            yidx,
+                                HYPRE_Int            vecstride_y )
 {
    HYPRE_Int j = 0;
 
@@ -319,9 +319,9 @@ hypre_CSRMatrixMatvecOutOfPlaceHost( HYPRE_Complex    alpha,
                for (i = 0; i < num_rownnz; i++)
                {
                   m = A_rownnz[i];
-                  hypre_csr_matvec_row_multivec(A_i[m], A_i[m + 1], A_j, A_data, num_vectors,
-                                                x_data, idxstride_x, vecstride_x,
-                                                y_data, m * idxstride_y, vecstride_y);
+                  hypre_CSRMatrixMatvecRowBlock4(A_i[m], A_i[m + 1], A_j, A_data, num_vectors,
+                                                 x_data, idxstride_x, vecstride_x,
+                                                 y_data, m * idxstride_y, vecstride_y);
                }
                break;
          } /* switch (num_vectors) */
@@ -408,9 +408,9 @@ hypre_CSRMatrixMatvecOutOfPlaceHost( HYPRE_Complex    alpha,
 #endif
                for (i = 0; i < num_rows; i++)
                {
-                  hypre_csr_matvec_row_multivec(A_i[i], A_i[i + 1], A_j, A_data, num_vectors,
-                                                x_data, idxstride_x, vecstride_x,
-                                                y_data, i * idxstride_y, vecstride_y);
+                  hypre_CSRMatrixMatvecRowBlock4(A_i[i], A_i[i + 1], A_j, A_data, num_vectors,
+                                                 x_data, idxstride_x, vecstride_x,
+                                                 y_data, i * idxstride_y, vecstride_y);
                }
                break;
          } /* switch (num_vectors) */
