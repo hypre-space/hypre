@@ -491,6 +491,11 @@ setup_tpl(superlu)
 setup_tpl(dsuperlu)
 setup_tpl(magma)
 setup_tpl(caliper)
+
+# The external BLAS interface handles float and double. The external LAPACK
+# interface uses double. Supply the other variants from the bundled sources.
+set(HYPRE_BLAS_FALLBACK_PRECISIONS ldbl)
+set(HYPRE_LAPACK_FALLBACK_PRECISIONS flt ldbl)
 setup_tpl_or_internal(blas)
 setup_tpl_or_internal(lapack)
 check_bigint_external_lapack_abi()
@@ -519,6 +524,11 @@ foreach (DIR IN LISTS HYPRE_DIRS)
   target_include_directories(${PROJECT_NAME} PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/${DIR}>)
 endforeach ()
+
+# Consumers of the static library need the math library on their link line.
+if (UNIX)
+  target_link_libraries(${PROJECT_NAME} PUBLIC m)
+endif ()
 
 # Set the language for GPU sources (has to be done after the subdirectories are added)
 if (HYPRE_ENABLE_CUDA)

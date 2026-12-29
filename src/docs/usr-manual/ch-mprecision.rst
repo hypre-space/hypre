@@ -12,13 +12,39 @@ Mixed Precision
 
 The hypre library has provided compile-time multi-precision support for many
 years.  For example, the autotools option ``--enable-single`` or the CMake
-option ``-DHYPRE_SINGLE=ON`` will produce a single precision library.
+option ``-DHYPRE_ENABLE_SINGLE=ON`` will produce a single precision library.
 
 Starting in hypre version 3.0, multiple precision and mixed precision support
 are provided at runtime.  To turn this on, use
 
 - ``--enable-mixed-precision`` (autotools)
 - ``-DHYPRE_ENABLE_MIXED_PRECISION=ON`` (CMake)
+
+The source distribution includes the generated precision wrappers.  To build
+on a CPU with MPI and run the mixed-precision tests, set
+``build_dir`` to a separate build directory and run these commands from the
+repository root.
+
+.. code-block:: console
+
+   $ cmake -S src -B "$build_dir" -DHYPRE_ENABLE_MIXED_PRECISION=ON \
+       -DHYPRE_BUILD_TESTS=ON \
+       -DCMAKE_INSTALL_PREFIX="$build_dir/install"
+   $ cmake --build "$build_dir" --parallel
+   $ ctest --test-dir "$build_dir" -R test_mixed_precision --output-on-failure
+   $ cmake --install "$build_dir"
+
+For a sequential build, add ``-DHYPRE_ENABLE_MPI=OFF``.  The mixed-precision
+tests run on a single process.
+
+The installed ``HYPRE::HYPRE`` target provides all three precisions.  The
+runtime default is double unless ``HYPRE_ENABLE_SINGLE`` or
+``HYPRE_ENABLE_LONG_DOUBLE`` is enabled.
+
+When external BLAS is selected, CMake builds the long-double routines from
+the bundled BLAS sources.  The external LAPACK interface uses double, so
+CMake supplies the single- and long-double routines from the bundled LAPACK
+sources.
 
 With the above, users can compile, link, and run as before without changes to
 their code.  To access runtime precision, there are several levels of support
@@ -39,7 +65,8 @@ also available,
 - ``Foo_long_dbl``
 
 where the precision of each function is determined by the C compiler and the
-respective C types ``float``, ``double``, and ``long double``.  The prototypes
+respective C types ``float``, ``double``, and ``long double``.  In GPU builds,
+``Foo_long_dbl`` uses ``double`` storage and arithmetic.  The prototypes
 for these functions are exactly the same as for ``Foo``, but with real-valued
 arguments like ``HYPRE_Real`` mapping to the specific C types (and precisions)
 indicated above.

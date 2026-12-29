@@ -114,6 +114,13 @@ hypre_RealArrayCopyDevice_mp(HYPRE_Precision precision_x, void *x,
       case HYPRE_REAL_LONGDOUBLE:
          switch (precision_y)
          {
+#if defined(HYPRE_USING_GPU)
+            /* Both precision tags use double storage on the GPU. */
+            case HYPRE_REAL_DOUBLE:
+            case HYPRE_REAL_LONGDOUBLE:
+               hypre_TMemcpy(y, x, hypre_double, n, HYPRE_MEMORY_DEVICE, HYPRE_MEMORY_DEVICE);
+               break;
+#endif
             case HYPRE_REAL_SINGLE:
             {
                hypre_double *xp = (hypre_double *)x;
@@ -195,6 +202,18 @@ hypre_RealArrayAxpynDevice_mp(HYPRE_Precision precision_x, hypre_long_double alp
       case HYPRE_REAL_LONGDOUBLE:
          switch (precision_y)
          {
+#if defined(HYPRE_USING_GPU)
+            case HYPRE_REAL_DOUBLE:
+            case HYPRE_REAL_LONGDOUBLE:
+            {
+               hypre_double *xp = (hypre_double *)x;
+               hypre_double *yp = (hypre_double *)y;
+
+               hypre_AxpyznDevice_mp(n, xp, yp, yp, (hypre_double)alpha, 1.0);
+               hypre_SyncComputeStream();
+            }
+            break;
+#endif
             case HYPRE_REAL_SINGLE:
             {
                hypre_double *xp = (hypre_double *)x;

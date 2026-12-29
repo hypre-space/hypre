@@ -15,6 +15,7 @@ if(HYPRE_ENABLE_MIXED_PRECISION)
     HYPRE_struct_mv_mp.h
     HYPRE_struct_mv_mup.h
     _hypre_struct_mv_mup.h
+    _hypre_struct_mv_mup.hpp
     _hypre_struct_mv_mup_def.h
     _hypre_struct_mv_mup_undef.h
   )

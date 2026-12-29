@@ -637,9 +637,12 @@ endfunction()
 function(setup_tpl_or_internal LIB_NAME)
   string(TOUPPER ${LIB_NAME} LIB_NAME_UPPER)
 
-  if(HYPRE_USING_HYPRE_${LIB_NAME_UPPER})
-    # Use internal library
+  if(HYPRE_USING_HYPRE_${LIB_NAME_UPPER} OR HYPRE_ENABLE_MIXED_PRECISION)
+    # External libraries still need the precision variants they cannot supply.
     add_subdirectory(${LIB_NAME})
+  endif()
+
+  if(HYPRE_USING_HYPRE_${LIB_NAME_UPPER})
     message(STATUS "Using internal ${LIB_NAME_UPPER}")
     target_include_directories(${PROJECT_NAME} PUBLIC
       $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/${LIB_NAME}>
@@ -1199,11 +1202,6 @@ function(add_hypre_executable SRC_FILE DEP_SRC_FILE)
   # Link with HYPRE and inherit its compile properties
   target_link_libraries(${EXE_NAME} PUBLIC HYPRE)
 
-  # For Unix systems, also link with math library
-  if (UNIX)
-    target_link_libraries(${EXE_NAME} PUBLIC m)
-  endif ()
-
   # Explicitly specify the linker
   if ((HYPRE_USING_CUDA AND NOT HYPRE_ENABLE_LTO) OR HYPRE_USING_HIP OR HYPRE_USING_SYCL)
     set_target_properties(${EXE_NAME} PROPERTIES LINKER_LANGUAGE CXX)
@@ -1402,106 +1400,56 @@ function(print_option_status)
   message(STATUS "")
 endfunction()
 
-# Macro for setting up mixed precision compilation (must be defined before subdirectories)
-macro(setup_mixed_precision_compilation module_name)
-  set(options "")
-  set(oneValueArgs "")
-  set(multiValueArgs SRCS)
-  cmake_parse_arguments(_HYPRE_MUP "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
-
-  if(NOT _HYPRE_MUP_SRCS)
+# Compile ordinary sources once per requested precision. Dispatch wrappers
+# are added to HYPRE directly by the calling module and compiled only once.
+function(setup_mixed_precision_compilation module_name)
+  cmake_parse_arguments(MP "" "" "SRCS;PRECISIONS" ${ARGN})
+  if(NOT MP_SRCS)
     message(FATAL_ERROR "SRCS argument is required for setup_mixed_precision_compilation")
   endif()
+  if(NOT MP_PRECISIONS)
+    set(MP_PRECISIONS flt dbl ldbl)
+  endif()
 
-  set(_regular_srcs_abs "")
-  foreach(_src IN LISTS _HYPRE_MUP_SRCS)
-    if(IS_ABSOLUTE "${_src}")
-      list(APPEND _regular_srcs_abs "${_src}")
-    else()
-      get_filename_component(_src_abs "${_src}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-      list(APPEND _regular_srcs_abs "${_src_abs}")
+  set(build_flt  MP_BUILD_SINGLE)
+  set(build_dbl  MP_BUILD_DOUBLE)
+  set(build_ldbl MP_BUILD_LONGDOUBLE)
+
+  get_target_property(pic ${PROJECT_NAME} POSITION_INDEPENDENT_CODE)
+  get_target_property(interface_pic ${PROJECT_NAME} INTERFACE_POSITION_INDEPENDENT_CODE)
+  get_target_property(separable ${PROJECT_NAME} CUDA_SEPARABLE_COMPILATION)
+
+  foreach(precision IN LISTS MP_PRECISIONS)
+    set(obj ${module_name}_${precision})
+    add_library(${obj} OBJECT ${MP_SRCS})
+
+    # Read the complete build requirements at generation time. Some modules
+    # are created before all include paths and dependencies are known.
+    target_include_directories(${obj} PRIVATE
+      "${PROJECT_BINARY_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}"
+      "$<TARGET_PROPERTY:${PROJECT_NAME},INCLUDE_DIRECTORIES>")
+    target_compile_options(${obj} PRIVATE "$<TARGET_PROPERTY:${PROJECT_NAME},COMPILE_OPTIONS>")
+    # hypre_MP_BUILD keeps the generated headers from undoing name mangling.
+    target_compile_definitions(${obj} PRIVATE
+      ${build_${precision}}=1 hypre_MP_BUILD=1
+      "$<TARGET_PROPERTY:${PROJECT_NAME},COMPILE_DEFINITIONS>")
+
+    foreach(lib IN ITEMS BLAS LAPACK)
+      if(NOT HYPRE_USING_HYPRE_${lib} AND precision IN_LIST HYPRE_${lib}_FALLBACK_PRECISIONS)
+        target_compile_definitions(${obj} PRIVATE HYPRE_USING_HYPRE_${lib}=1)
+      endif()
+    endforeach()
+
+    if(BUILD_SHARED_LIBS OR pic OR interface_pic)
+      set_property(TARGET ${obj} PROPERTY POSITION_INDEPENDENT_CODE ON)
     endif()
+    if(HYPRE_ENABLE_LTO)
+      set_property(TARGET ${obj} PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+    endif()
+    if(separable)
+      set_property(TARGET ${obj} PROPERTY CUDA_SEPARABLE_COMPILATION ON)
+    endif()
+
+    target_sources(${PROJECT_NAME} PRIVATE $<TARGET_OBJECTS:${obj}>)
   endforeach()
-
-  # Create object libraries for each precision
-  add_library(${module_name}_flt  OBJECT ${_regular_srcs_abs})
-  add_library(${module_name}_dbl  OBJECT ${_regular_srcs_abs})
-  add_library(${module_name}_ldbl OBJECT ${_regular_srcs_abs})
-
-  # Set precision-specific compile definitions
-  # Keep mixed-precision renaming active for the entire translation unit.
-  # The generated headers only suppress the *_mup_undef.h footer when
-  # hypre_MP_BUILD is already defined at preprocess time.
-  target_compile_definitions(${module_name}_flt  PRIVATE MP_BUILD_SINGLE=1 hypre_MP_BUILD=1)
-  target_compile_definitions(${module_name}_dbl  PRIVATE MP_BUILD_DOUBLE=1 hypre_MP_BUILD=1)
-  target_compile_definitions(${module_name}_ldbl PRIVATE MP_BUILD_LONGDOUBLE=1 hypre_MP_BUILD=1)
-
-  # Set include directories and link libraries for all precision variants
-  foreach(precision IN ITEMS flt dbl ldbl)
-    target_include_directories(${module_name}_${precision} PRIVATE
-      ${PROJECT_BINARY_DIR}
-      ${CMAKE_CURRENT_SOURCE_DIR}
-      ${PROJECT_SOURCE_DIR}
-      ${PROJECT_SOURCE_DIR}/utilities
-      ${PROJECT_SOURCE_DIR}/blas
-      ${PROJECT_SOURCE_DIR}/lapack
-      ${PROJECT_SOURCE_DIR}/seq_mv
-      ${PROJECT_SOURCE_DIR}/seq_block_mv
-      ${PROJECT_SOURCE_DIR}/parcsr_mv
-      ${PROJECT_SOURCE_DIR}/parcsr_block_mv
-      ${PROJECT_SOURCE_DIR}/parcsr_ls
-      ${PROJECT_SOURCE_DIR}/IJ_mv
-      ${PROJECT_SOURCE_DIR}/krylov
-      ${PROJECT_SOURCE_DIR}/struct_mv
-      ${PROJECT_SOURCE_DIR}/sstruct_mv
-      ${PROJECT_SOURCE_DIR}/struct_ls
-      ${PROJECT_SOURCE_DIR}/sstruct_ls
-      ${PROJECT_SOURCE_DIR}/distributed_matrix
-      ${PROJECT_SOURCE_DIR}/matrix_matrix
-      ${PROJECT_SOURCE_DIR}/multivector
-    )
-
-    # Mixed-precision object libraries compile as standalone targets, so they
-    # do not automatically inherit TPL usage requirements from HYPRE.
-    get_target_property(_hypre_include_dirs ${PROJECT_NAME} INCLUDE_DIRECTORIES)
-    if(_hypre_include_dirs)
-      target_include_directories(${module_name}_${precision} PRIVATE ${_hypre_include_dirs})
-    endif()
-
-    get_target_property(_hypre_interface_include_dirs ${PROJECT_NAME} INTERFACE_INCLUDE_DIRECTORIES)
-    if(_hypre_interface_include_dirs)
-      target_include_directories(${module_name}_${precision} PRIVATE ${_hypre_interface_include_dirs})
-    endif()
-
-    get_target_property(_hypre_compile_defs ${PROJECT_NAME} COMPILE_DEFINITIONS)
-    if(_hypre_compile_defs)
-      target_compile_definitions(${module_name}_${precision} PRIVATE ${_hypre_compile_defs})
-    endif()
-
-    get_target_property(_hypre_compile_opts ${PROJECT_NAME} COMPILE_OPTIONS)
-    if(_hypre_compile_opts)
-      target_compile_options(${module_name}_${precision} PRIVATE ${_hypre_compile_opts})
-    endif()
-
-    # Mixed-precision object libraries compile as standalone targets, so they
-    # need an explicit PIC property whenever the parent HYPRE target requires it.
-    get_target_property(_hypre_pic ${PROJECT_NAME} POSITION_INDEPENDENT_CODE)
-    get_target_property(_hypre_interface_pic ${PROJECT_NAME} INTERFACE_POSITION_INDEPENDENT_CODE)
-    if(BUILD_SHARED_LIBS OR _hypre_pic OR _hypre_interface_pic)
-      set_target_properties(${module_name}_${precision} PROPERTIES
-        POSITION_INDEPENDENT_CODE ON
-      )
-    endif()
-    # Link to MPI if it's enabled
-    if(HYPRE_ENABLE_MPI)
-      target_link_libraries(${module_name}_${precision} PRIVATE MPI::MPI_C)
-    endif()
-  endforeach()
-
-  # Add the precision object files to the main target
-  target_sources(${PROJECT_NAME} PRIVATE
-    $<TARGET_OBJECTS:${module_name}_flt>
-    $<TARGET_OBJECTS:${module_name}_dbl>
-    $<TARGET_OBJECTS:${module_name}_ldbl>
-  )
-endmacro()
+endfunction()

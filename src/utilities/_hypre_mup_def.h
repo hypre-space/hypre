@@ -74,6 +74,24 @@
 
 #endif
 
+/* Variadic calls cannot use the generated forwarding wrappers. Each variant
+ * must format and scan its own HYPRE_Real, independent of the default. All
+ * functions in printf.c are renamed to avoid duplicate symbols. */
+#if defined(hypre_MP_BUILD)
+#define hypre_printf      HYPRE_FIXEDPRECISION_FUNC(hypre_printf)
+#define hypre_fprintf     HYPRE_FIXEDPRECISION_FUNC(hypre_fprintf)
+#define hypre_sprintf     HYPRE_FIXEDPRECISION_FUNC(hypre_sprintf)
+#define hypre_snprintf    HYPRE_FIXEDPRECISION_FUNC(hypre_snprintf)
+#define hypre_scanf       HYPRE_FIXEDPRECISION_FUNC(hypre_scanf)
+#define hypre_fscanf      HYPRE_FIXEDPRECISION_FUNC(hypre_fscanf)
+#define hypre_sscanf      HYPRE_FIXEDPRECISION_FUNC(hypre_sscanf)
+#define hypre_ParPrintf   HYPRE_FIXEDPRECISION_FUNC(hypre_ParPrintf)
+#define hypre_ndigits     HYPRE_FIXEDPRECISION_FUNC(hypre_ndigits)
+#define hypre_ndigits_ull HYPRE_FIXEDPRECISION_FUNC(hypre_ndigits_ull)
+#define new_format        HYPRE_FIXEDPRECISION_FUNC(new_format)
+#define free_format       HYPRE_FIXEDPRECISION_FUNC(free_format)
+#endif
+
 #endif
 
 #if 0

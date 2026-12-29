@@ -97,7 +97,15 @@ else ()
   set_source_files_properties (dlamch.c PROPERTIES COMPILE_FLAGS -O0)
 endif ()
 
-if (HYPRE_ENABLE_MIXED_PRECISION)
+if (HYPRE_ENABLE_MIXED_PRECISION AND NOT HYPRE_USING_HYPRE_BLAS)
+  # The translated LAPACK routines use f2c helpers from the BLAS directory.
+  list(APPEND REGULAR_SRCS ../blas/f2c.c)
+endif()
+
+if (NOT HYPRE_USING_HYPRE_LAPACK)
+  setup_mixed_precision_compilation(lapack SRCS ${REGULAR_SRCS}
+    PRECISIONS ${HYPRE_LAPACK_FALLBACK_PRECISIONS})
+elseif (HYPRE_ENABLE_MIXED_PRECISION)
   setup_mixed_precision_compilation("lapack" SRCS "${REGULAR_SRCS}")
   target_sources(${PROJECT_NAME} PRIVATE ${MUP_SRCS} ${HDRS})
 else()

@@ -53,6 +53,7 @@ set(REGULAR_SRCS
   merge_sort.c
   mmio.c
   prefix_sum.c
+  printf.c
   qsort.c
   unique.c
   utilities.c
@@ -78,6 +79,7 @@ set(MUP_SRCS
   mup_fixed.c
   mup_functions.c
   mup_pre.c
+  # Also provide unsuffixed variadic functions for the configured default.
   printf.c
   utilities_mp.c
 )
@@ -101,10 +103,7 @@ if (HYPRE_ENABLE_MIXED_PRECISION)
   setup_mixed_precision_compilation("utilities" SRCS "${REGULAR_SRCS}")
   target_sources(${PROJECT_NAME} PRIVATE ${MUP_SRCS} ${COMMON_SRCS} ${HDRS})
 else()
-  list(APPEND REGULAR_SRCS
-    multiprecision.c
-    printf.c
-  )
+  list(APPEND REGULAR_SRCS multiprecision.c)
   target_sources(${PROJECT_NAME} PRIVATE ${REGULAR_SRCS} ${COMMON_SRCS} ${HDRS})
 endif()
 

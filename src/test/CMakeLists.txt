@@ -256,6 +256,27 @@ if(BUILD_TESTING)
   )
   set_tests_properties(test_ij_solvers test_struct_solvers test_sstruct_solvers test_unit
     PROPERTIES FIXTURES_REQUIRED hypre_test_files)
+
+  # Mixed precision tests
+  if(HYPRE_ENABLE_MIXED_PRECISION)
+    set(mp_launcher)
+    if(HYPRE_ENABLE_MPI)
+      set(mp_launcher ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 1)
+    endif()
+
+    # Long-double solver with a single-precision preconditioner. Exponents with
+    # three digits only show up when values are printed with the wrong precision.
+    foreach(driver ij_mp struct_mp)
+      add_test(NAME test_mixed_precision_${driver}
+        COMMAND ${mp_launcher} $<TARGET_FILE:${driver}>
+                -n 8 8 8 -solver 1 -solver_precision 2 -pc_precision 0)
+      set_tests_properties(test_mixed_precision_${driver} PROPERTIES
+        ENVIRONMENT "OMP_NUM_THREADS=1"
+        FAIL_REGULAR_EXPRESSION
+          "Final Relative Residual Norm = [-+]?(nan|inf);[0-9]e[-+][0-9][0-9][0-9]"
+      )
+    endforeach()
+  endif()
 endif()
 
 # Add unit_tests make target for convenience

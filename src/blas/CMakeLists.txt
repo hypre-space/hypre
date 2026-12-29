@@ -43,7 +43,12 @@ set(MUP_SRCS
   mup_pre.c
 )
 
-if (HYPRE_ENABLE_MIXED_PRECISION)
+if (NOT HYPRE_USING_HYPRE_BLAS)
+  # When BLAS is external, LAPACK builds its own f2c support.
+  list(REMOVE_ITEM REGULAR_SRCS f2c.c)
+  setup_mixed_precision_compilation(blas SRCS ${REGULAR_SRCS}
+    PRECISIONS ${HYPRE_BLAS_FALLBACK_PRECISIONS})
+elseif (HYPRE_ENABLE_MIXED_PRECISION)
   setup_mixed_precision_compilation("blas" SRCS "${REGULAR_SRCS}")
   target_sources(${PROJECT_NAME} PRIVATE ${MUP_SRCS} ${HDRS})
 else()

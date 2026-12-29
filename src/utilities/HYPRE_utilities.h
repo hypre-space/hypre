@@ -279,7 +279,7 @@ HYPRE_GetGlobalPrecision(HYPRE_Precision *precision);
 #if defined(HYPRE_SINGLE)
 #define HYPRE_CURRENTPRECISION_FUNC(a) a##_flt
 #elif defined(HYPRE_LONG_DOUBLE)
-#define HYPRE_CURRENTPRECISION_FUNC(a) a##long_dbl
+#define HYPRE_CURRENTPRECISION_FUNC(a) a##_long_dbl
 #else
 #define HYPRE_CURRENTPRECISION_FUNC(a) a##_dbl
 #endif
