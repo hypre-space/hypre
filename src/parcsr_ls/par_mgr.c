@@ -1819,7 +1819,7 @@ hypre_block_jacobi_solve( hypre_ParCSRMatrix *A,
 }
 
 /*--------------------------------------------------------------------------
- * hypre_MGRBlockRelaxSolveDevice
+ * hypre_MGRBlockRelaxSolveDevice -- DOK: Should this be renamed? Not device specific.
  *--------------------------------------------------------------------------*/
 
 HYPRE_Int

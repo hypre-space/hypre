@@ -8,7 +8,7 @@
 #include "_hypre_parcsr_ls.h"
 #include "_hypre_utilities.hpp"
 
-#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+#if defined(HYPRE_USING_GPU)
 
 /*--------------------------------------------------------------------------
  * hypre_GaussElimSetupDevice
@@ -101,7 +101,7 @@ hypre_GaussElimSetupDevice(hypre_ParAMGData *amg_data,
    HYPRE_UNUSED_VAR(A_work);
    HYPRE_UNUSED_VAR(buffer_size);
 
-#else
+#else // SYCL and other dependencies
    /* Silence declared but never referenced warnings */
    (A_piv  += 0);
    (A_mat  += 0);
@@ -109,7 +109,7 @@ hypre_GaussElimSetupDevice(hypre_ParAMGData *amg_data,
    (buffer_size *= 1);
 
    hypre_error_w_msg(HYPRE_ERROR_GENERIC,
-                     "Missing dependency library for running gaussian elimination!");
+                     "Unsupported dependency library for running gaussian elimination!");
 #endif
 
    /* Free memory */
@@ -192,9 +192,9 @@ hypre_GaussElimSetupDevice(hypre_ParAMGData *amg_data,
        * TODO (VPM) *
        **************/
 
-#else
+#else // SYCL and other dependencies
       hypre_error_w_msg(HYPRE_ERROR_GENERIC,
-                        "Missing dependency library for running gaussian elimination!");
+                        "Unsupported dependency library for running gaussian elimination!");
 #endif
    }
 
@@ -316,7 +316,7 @@ hypre_GaussElimSolveDevice(hypre_ParAMGData *amg_data,
    HYPRE_UNUSED_VAR(d_one);
    HYPRE_UNUSED_VAR(zero);
 
-#else
+#else // SYCL and other dependencies
    /* Silence declared but never referenced warnings */
    (A_mat += 0);
    (A_piv += 0);
@@ -325,7 +325,7 @@ hypre_GaussElimSolveDevice(hypre_ParAMGData *amg_data,
    (zero  *= zero);
 
    hypre_error_w_msg(HYPRE_ERROR_GENERIC,
-                     "Missing dependency library for running gaussian elimination!");
+                     "Unsupported dependency library for running gaussian elimination!");
 #endif
 
    /* Check error code */
@@ -347,4 +347,4 @@ hypre_GaussElimSolveDevice(hypre_ParAMGData *amg_data,
    return hypre_error_flag;
 }
 
-#endif /* if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP) */
+#endif /* if defined(HYPRE_USING_GPU) */

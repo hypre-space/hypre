@@ -97,6 +97,7 @@
 #undef hypre_GetMemoryLocationName
 #undef hypre_GetPointerLocation
 #undef hypre_GetSimpleThreadPartition
+#undef hypre_GetThreadNum
 #undef hypre_GetTiming_fcn
 #undef hypre_GpuProfilingPopRange
 #undef hypre_GpuProfilingPushRange
@@ -204,6 +205,8 @@
 #undef hypre_Memcpy
 #undef hypre_MemoryPrintUsage
 #undef hypre_Memset
+#undef hypre_NumActiveThreads
+#undef hypre_NumThreads
 #undef hypre_PrefixSumInt
 #undef hypre_PrintTiming_fcn
 #undef hypre_Rand
@@ -219,6 +222,7 @@
 #undef hypre_SetInitialized
 #undef hypre_SetLogLevel
 #undef hypre_SetLogLevelSaved
+#undef hypre_SetNumThreads
 #undef hypre_SetSpGemmAlgorithm
 #undef hypre_SetSpGemmBinned
 #undef hypre_SetSpGemmRownnzEstimateMethod

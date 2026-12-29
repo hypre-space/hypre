@@ -385,6 +385,14 @@ hypre_GetSimpleThreadPartition( HYPRE_Int *begin, HYPRE_Int *end, HYPRE_Int n )
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
+hypre_GetThreadNum( void )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_GetThreadNum)( );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
 hypre_GetTiming_fcn( const char *heading, HYPRE_Real *wall_time_ptr, MPI_Comm comm )
 {
    return HYPRE_CURRENTPRECISION_FUNC(hypre_GetTiming_fcn)( heading, wall_time_ptr, comm );
@@ -1225,6 +1233,22 @@ hypre_Memset( void *ptr, HYPRE_Int value, size_t num, HYPRE_MemoryLocation locat
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
+hypre_NumActiveThreads( void )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_NumActiveThreads)( );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+hypre_NumThreads( void )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_NumThreads)( );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
 hypre_PrefixSumInt( HYPRE_Int nvals, HYPRE_Int *vals, HYPRE_Int *sums )
 {
    return HYPRE_CURRENTPRECISION_FUNC(hypre_PrefixSumInt)( nvals, vals, sums );
@@ -1340,6 +1364,14 @@ HYPRE_Int
 hypre_SetLogLevelSaved( HYPRE_Int log_level_saved )
 {
    return HYPRE_CURRENTPRECISION_FUNC(hypre_SetLogLevelSaved)( log_level_saved );
+}
+
+/*--------------------------------------------------------------------------*/
+
+void
+hypre_SetNumThreads( HYPRE_Int nt )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_SetNumThreads)( nt );
 }
 
 /*--------------------------------------------------------------------------*/

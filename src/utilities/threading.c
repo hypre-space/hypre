@@ -9,49 +9,45 @@
 #include <stdio.h>
 #include "_hypre_utilities.h"
 
-#ifdef HYPRE_USING_OPENMP
-
 HYPRE_Int
 hypre_NumThreads( void )
 {
-   HYPRE_Int num_threads;
-
-   num_threads = omp_get_max_threads();
-
-   return num_threads;
+#if defined (HYPRE_USING_OPENMP)
+   return omp_get_max_threads();
+#else
+   return 1;
+#endif
 }
 
 /* This next function must be called from within a parallel region! */
-
 HYPRE_Int
 hypre_NumActiveThreads( void )
 {
-   HYPRE_Int num_threads;
-
-   num_threads = omp_get_num_threads();
-
-   return num_threads;
+#if defined (HYPRE_USING_OPENMP)
+   return omp_get_num_threads();
+#else
+   return 1;
+#endif
 }
 
 /* This next function must be called from within a parallel region! */
-
 HYPRE_Int
 hypre_GetThreadNum( void )
 {
-   HYPRE_Int my_thread_num;
-
-   my_thread_num = omp_get_thread_num();
-
-   return my_thread_num;
+#if defined (HYPRE_USING_OPENMP)
+   return omp_get_thread_num();
+#else
+   return 0;
+#endif
 }
 
 void
 hypre_SetNumThreads( HYPRE_Int nt )
 {
+#if defined (HYPRE_USING_OPENMP)
    omp_set_num_threads(nt);
-}
-
 #endif
+}
 
 /* This next function must be called from within a parallel region! */
 

@@ -9,39 +9,51 @@
 #include "_hypre_utilities.hpp"
 #include "par_fsai.h"
 
-#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
+#if defined(HYPRE_USING_GPU)
 
 #define mat_(l, k, i, j) mat_data[l * (l * k + i) + j]
 #define rhs_(l, i, j)    rhs_data[l * i + j]
 #define sol_(l, i, j)    sol_data[l * i + j]
 #define ls_(i, j)        ls_data[batch_dim * j + i]
 
+/* This is not used. Should it be removed? -- DOK */
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
 #define HYPRE_THRUST_ZIP3(A, B, C) thrust::make_zip_iterator(thrust::make_tuple(A, B, C))
-
+#elif defined(HYPRE_USING_SYCL)
+#define HYPRE_THRUST_ZIP3(A, B, C) oneapi::dpl::make_zip_iterator(A, B, C)
+#endif
 /*--------------------------------------------------------------------------
  * hypre_GPUKernelBatchedGaussJordanSolve
  *--------------------------------------------------------------------------*/
 
 __global__ void
+#if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP)
 __launch_bounds__(1024, 1)
+#endif
 hypre_GPUKernelBatchedGaussJordanSolve( hypre_DeviceItem  &item,
+#if defined (HYPRE_USING_SYCL)
+                                        char                *shmem_ptr,
+#endif
                                         HYPRE_Int          batch_num_items,
                                         HYPRE_Int          batch_dim,
                                         HYPRE_Complex     *mat_data,
                                         HYPRE_Complex     *rhs_data,
                                         HYPRE_Complex     *sol_data )
 {
-   HYPRE_UNUSED_VAR(item);
-
+#if defined (HYPRE_USING_SYCL)
+   HYPRE_Complex    *ls_data = (HYPRE_Complex*) & (shmem_ptr[0]);
+#else
    extern __shared__ void* shmem[];
-
    HYPRE_Complex    *ls_data = (HYPRE_Complex*) shmem;
+#endif
    HYPRE_Complex    *coef    = (HYPRE_Complex*) (ls_data + batch_dim * (batch_dim + 1));
    HYPRE_Int        *pos     = (HYPRE_Int*) (coef + 2);
 
-   HYPRE_Int         tidx    = threadIdx.x;
-   HYPRE_Int         tidy    = threadIdx.y;
-   HYPRE_Int         btid    = blockIdx.y * gridDim.x + blockIdx.x;
+   HYPRE_Int         tidx    = hypre_gpu_get_threadIdx<0>(item);
+   HYPRE_Int         tidy    = hypre_gpu_get_threadIdx<1>(item);
+
+   /* get block id: blockIdx.y * gridDim.x + blockIdx.x */
+   HYPRE_Int         btid    = hypre_gpu_get_block_id<2>(item);
 
    HYPRE_Int         i, k;
    HYPRE_Int         posA;
@@ -71,7 +83,7 @@ hypre_GPUKernelBatchedGaussJordanSolve( hypre_DeviceItem  &item,
       for (k = 0; k < batch_dim; k++)
       {
          /* Pivot computation */
-         __syncthreads();
+         block_sync(item);
          if ((tidx < 2) && (tidy == 0))
          {
             i = k + 1 + tidx;
@@ -95,7 +107,7 @@ hypre_GPUKernelBatchedGaussJordanSolve( hypre_DeviceItem  &item,
          }
 
          /* Swap row coefficients */
-         __syncthreads();
+         block_sync(item);
          if ((tidx == k) && (tidy >= k))
          {
             posA = (coef[1] > coef[0]) ? pos[1] : pos[0];
@@ -106,21 +118,21 @@ hypre_GPUKernelBatchedGaussJordanSolve( hypre_DeviceItem  &item,
          }
 
          /* Row scaling */
-         __syncthreads();
+         block_sync(item);
          if ((tidx == k) && (tidy > k))
          {
             ls_(tidx, tidy) = ls_(tidx, tidy) * (1.0 / ls_(tidx, k));
          }
 
          /* Row elimination */
-         __syncthreads();
+         block_sync(item);
          if ((tidx != k) && (tidy > k))
          {
             ls_(tidx, tidy) -= ls_(tidx, k) * ls_(k, tidy);
          }
       }
 
-      __syncthreads();
+      block_sync(item);
       if (tidy == batch_dim)
       {
          sol_data[tidx] = ls_(tidx, batch_dim);
@@ -461,7 +473,7 @@ hypre_GPUKernelFSAITruncateCandidateOrdered( hypre_DeviceItem &item,
          bitmask = hypre_ballot_sync(item, HYPRE_WARP_FULL_MASK, warp_max_val == max_val);
          if (warp_max_val > 0.0)
          {
-            cnt = min(hypre_popc(bitmask), max_nonzeros_row - k);
+            cnt = hypre_min(hypre_popc(bitmask), max_nonzeros_row - k);
 
             for (kk = 0; kk < cnt; kk++)
             {
@@ -586,7 +598,7 @@ hypre_GPUKernelFSAITruncateCandidateUnordered( hypre_DeviceItem &item,
          bitmask = hypre_ballot_sync(item, HYPRE_WARP_FULL_MASK, warp_max_val == max_val);
          if (warp_max_val > 0.0)
          {
-            cnt = min(hypre_popc(bitmask), max_nonzeros_row - k);
+            cnt = hypre_min(hypre_popc(bitmask), max_nonzeros_row - k);
 
             for (kk = 0; kk < cnt; kk++)
             {
@@ -1268,9 +1280,6 @@ hypre_FSAISetupStaticPowerDevice( void               *fsai_vdata,
 
    return hypre_error_flag;
 }
-
-#endif /* if defined(HYPRE_USING_CUDA) || defined(HYPRE_USING_HIP) */
-#if defined(HYPRE_USING_GPU)
 
 /*--------------------------------------------------------------------------
  * hypre_FSAISetupDevice
