@@ -13,6 +13,9 @@
  *--------------------------------------------------------------------------*/
 typedef struct
 {
+   /* Base solver data structure (must be first) */
+   hypre_Solver base;
+
    /* The AMS preconditioner */
    hypre_AMSData *precond;
 

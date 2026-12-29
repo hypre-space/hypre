@@ -41,15 +41,11 @@ on the parameters and their defaults.
   points to be fixed as F points for intermediate levels. Setting this to 1 uses
   the user input to define the C/F splitting.  Otherwise, a BoomerAMG coarsening
   routine is used to determine the C/F splitting for intermediate levels.
-* (Optional) ``HYPRE_MGRSetCoarseSolver:`` This function sets the solver to be
-  used for the solve on the coarse grid. The user can define their own solver
-  object (BoomerAMG, ILU, FSAI, Schwarz, a Krylov solver, or the MGR direct
-  solver) with their preferred options and pass this to the MGR solver.
-  Otherwise, an internal BoomerAMG solver is used as the coarse grid solver
-  instead. MGR calls the setup and solve functions that belong to the solver
-  object; the solve and setup function arguments are ignored, and solvers
-  without an object are rejected.
-* ``HYPRE_MGRSetup:`` Setup and MGR solver object.
+* (Optional) ``HYPRE_MGRSetCoarseSolver`` installs a caller-owned coarse
+  solver. MGR uses the solver object’s own setup and solve functions and
+  ignores the two callback arguments. Passing a NULL solver restores
+  the internal BoomerAMG solver. Run MGR setup again after changing solvers.
+* ``HYPRE_MGRSetup`` sets up the MGR solver.
 * ``HYPRE_MGRSolve:`` Solve the linear system.
 * ``HYPRE_MGRDestroy:`` Destroy the MGR solver object
 
@@ -57,3 +53,49 @@ For more details about additional solver options and parameters, please refer to
 the reference manual.  NOTE: The MGR solver is currently only supported by the
 IJ interface.
 
+
+PCD coarse grid correction
+------------------------------------------------------------------------------
+
+``HYPRE_MGRPCDSetOperators`` installs the internally owned pressure
+convection-diffusion (PCD) coarse solver, replacing any other coarse solver.
+Supply the pressure convection-diffusion operator ``Fp``, Laplacian ``Ap``, and
+mass matrix ``Mp`` with the same communicator, row and column partitions, and
+memory location as the MGR coarse operator. The matrices remain caller-owned.
+Passing three NULL operators removes an active PCD solver and restores the
+default coarse solver. Calling ``HYPRE_MGRSetCoarseSolver`` replaces PCD.
+Call ``HYPRE_MGRPCDSetOperators`` again to reinstall it.
+
+For positive pressure operators and the saddle-point system ``[F B^T; B 0]``,
+the Schur complement is negative. PCD therefore applies
+``u = -Mp^{-1} Fp Ap^{-1} f`` by default. Set ``HYPRE_MGRPCDSetSchurSign`` to +1
+for a positive Schur complement convention. ``HYPRE_MGRPCDSetApplyOrder`` selects
+this order (0) or ``u = -Ap^{-1} Fp Mp^{-1} f`` (1). PCD overwrites the coarse
+correction and ignores its initial value.
+
+The default Ap inverse is one BoomerAMG V-cycle.
+For a pure-Neumann Ap, fix one pressure value or supply a solver suited to singular systems.
+
+The default Mp inverse divides by lumped row sums.
+``HYPRE_MGRPCDSetMassInvType`` selects row sums (0) or the diagonal (1).
+Setup reports an error for zero, numerically tiny, or nonfinite divisors.
+To use caller-owned solvers, call ``HYPRE_MGRPCDSetApSolver`` or
+``HYPRE_MGRPCDSetMpSolver``. Setup rebuilds owned data on every call,
+including after in-place matrix updates. Injected solvers control their
+own setup reuse. After changing the operators, injected solvers, or mass
+inverse type, run ``HYPRE_MGRSetup`` again before solving.
+
+When Ap stays fixed across nonlinear iterations, inject a BoomerAMG Ap solver.
+After its first successful setup, call ``HYPRE_BoomerAMGSetSetupType(ap_solver, 0)``
+to retain its hierarchy across MGR setups. Restore setup type 1 before setting up
+a changed Ap. Reuse requires unchanged operator values and partitioning. The
+internal default Ap AMG is rebuilt on every MGR setup.
+
+With a single MGR level (no coarsening), MGR applies PCD once to the
+right-hand side. It ignores the initial guess, maximum iteration count,
+and tolerance, and reports the relative residual of the resulting solution.
+
+In a multilevel cycle with a non-AMG coarse solver, MGR computes the coarse
+convergence factor only when solve printing, coarse solver printing, or
+logging is enabled. Otherwise the factor is zero and MGR skips the extra
+matrix-vector product and dot products.

@@ -533,6 +533,15 @@ typedef struct
 #define hypre_SolverSetSetupReuse(data)  ((data) -> is_setup = 2)
 #define hypre_SolverSetupReuseRequested(data) ((data) -> is_setup > 1)
 
+/* Install the base callbacks and mark the solver as not set up */
+#define hypre_SolverSetCallbacks(data, setup_fn, solve_fn, destroy_fn) \
+   do { \
+      hypre_SolverSetup(data)   = (HYPRE_PtrToSolverFcn)  (setup_fn); \
+      hypre_SolverSolve(data)   = (HYPRE_PtrToSolverFcn)  (solve_fn); \
+      hypre_SolverDestroy(data) = (HYPRE_PtrToDestroyFcn) (destroy_fn); \
+      hypre_SolverResetIsSetup(data); \
+   } while (0)
+
 #endif /* HYPRE_BASE_SOLVER_HEADER */
 /******************************************************************************
  * Copyright (c) 1998 Lawrence Livermore National Security, LLC and other
@@ -561,6 +570,11 @@ typedef struct hypre_MatrixStats_struct
    hypre_ulonglongint  actual_nonzeros;
    HYPRE_Real          actual_threshold;
    HYPRE_Real          sparsity;
+
+   /* Extrema-only mode for AMG setup statistics */
+   HYPRE_Int           extrema_only;
+   HYPRE_Real          weight_min;
+   HYPRE_Real          weight_max; /* Maximum excluding unit weights, with a floor of zero */
 
    /* Nonzeros per row statistics */
    HYPRE_Int           nnzrow_min;
@@ -595,6 +609,10 @@ typedef struct hypre_MatrixStats_struct
 #define hypre_MatrixStatsSparsity(data)              ((data) -> sparsity)
 #define hypre_MatrixStatsActualNonzeros(data)        ((data) -> actual_nonzeros)
 #define hypre_MatrixStatsActualThreshold(data)       ((data) -> actual_threshold)
+
+#define hypre_MatrixStatsExtremaOnly(data)           ((data) -> extrema_only)
+#define hypre_MatrixStatsWeightMin(data)             ((data) -> weight_min)
+#define hypre_MatrixStatsWeightMax(data)             ((data) -> weight_max)
 
 #define hypre_MatrixStatsNnzrowMin(data)             ((data) -> nnzrow_min)
 #define hypre_MatrixStatsNnzrowMax(data)             ((data) -> nnzrow_max)

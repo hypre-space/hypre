@@ -260,6 +260,9 @@ typedef struct hypre_ParILUData_struct
 
 typedef struct hypre_ParNSHData_struct
 {
+   /* Base solver data structure (must be first) */
+   hypre_Solver base;
+
    /* solver information */
    HYPRE_Int              global_solver;
    hypre_ParCSRMatrix    *matA;

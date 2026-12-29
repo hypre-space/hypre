@@ -48,11 +48,15 @@ hypre_ParCSRMatrixStatsComputePassOneLocalHost(hypre_ParCSRMatrix   *A,
    HYPRE_Real          *absrowsum_min;
    HYPRE_Real          *absrowsum_max;
    HYPRE_Real          *absrowsum_avg;
+   HYPRE_Real          *weight_min;
+   HYPRE_Real          *weight_max;
 
    /* Local variables */
    HYPRE_Int            i, j;
    HYPRE_Int            num_rows;
    HYPRE_Int            num_threads = hypre_NumThreads();
+
+   HYPRE_Int            extrema_only = hypre_MatrixStatsExtremaOnly(stats);
 
    /* Allocate memory */
    actual_nonzeros = hypre_TAlloc(hypre_ulonglongint, num_threads, HYPRE_MEMORY_HOST);
@@ -64,6 +68,8 @@ hypre_ParCSRMatrixStatsComputePassOneLocalHost(hypre_ParCSRMatrix   *A,
    absrowsum_min   = hypre_TAlloc(HYPRE_Real, num_threads, HYPRE_MEMORY_HOST);
    absrowsum_max   = hypre_TAlloc(HYPRE_Real, num_threads, HYPRE_MEMORY_HOST);
    absrowsum_avg   = hypre_TAlloc(HYPRE_Real, num_threads, HYPRE_MEMORY_HOST);
+   weight_min      = hypre_TAlloc(HYPRE_Real, num_threads, HYPRE_MEMORY_HOST);
+   weight_max      = hypre_TAlloc(HYPRE_Real, num_threads, HYPRE_MEMORY_HOST);
 
    /* ParCSRMatrix info */
    num_rows = hypre_ParCSRMatrixNumRows(A);
@@ -90,6 +96,8 @@ hypre_ParCSRMatrixStatsComputePassOneLocalHost(hypre_ParCSRMatrix   *A,
       absrowsum_min[i]   = HYPRE_REAL_MAX;
       absrowsum_max[i]   = 0.0;
       absrowsum_avg[i]   = 0.0;
+      weight_min[i]      = HYPRE_REAL_MAX;
+      weight_max[i]      = 0.0;
    }
 
 #ifdef HYPRE_USING_OPENMP
@@ -112,16 +120,36 @@ hypre_ParCSRMatrixStatsComputePassOneLocalHost(hypre_ParCSRMatrix   *A,
          absrowsum = 0.0;
          for (j = diag_i[i]; j < diag_i[i + 1]; j++)
          {
-            actual_nonzeros[mytid] += (hypre_cabs(diag_a[j]) > threshold) ? 1 : 0;
-            rowsum    += diag_a[j];
-            absrowsum += hypre_cabs(diag_a[j]);
+            rowsum += diag_a[j];
+            if (extrema_only)
+            {
+               HYPRE_Real weight = diag_a[j];
+               weight_min[mytid] = hypre_min(weight_min[mytid], weight);
+               weight_max[mytid] = hypre_max(weight_max[mytid], (weight != 1.0) ? weight : 0.0);
+            }
+            else
+            {
+               HYPRE_Real absvalue = hypre_cabs(diag_a[j]);
+               actual_nonzeros[mytid] += (absvalue > threshold) ? 1 : 0;
+               absrowsum += absvalue;
+            }
          }
 
          for (j = offd_i[i]; j < offd_i[i + 1]; j++)
          {
-            actual_nonzeros[mytid] += (hypre_cabs(offd_a[j]) > threshold) ? 1 : 0;
-            rowsum    += offd_a[j];
-            absrowsum += hypre_cabs(offd_a[j]);
+            rowsum += offd_a[j];
+            if (extrema_only)
+            {
+               HYPRE_Real weight = offd_a[j];
+               weight_min[mytid] = hypre_min(weight_min[mytid], weight);
+               weight_max[mytid] = hypre_max(weight_max[mytid], (weight != 1.0) ? weight : 0.0);
+            }
+            else
+            {
+               HYPRE_Real absvalue = hypre_cabs(offd_a[j]);
+               actual_nonzeros[mytid] += (absvalue > threshold) ? 1 : 0;
+               absrowsum += absvalue;
+            }
          }
 
          /* Update sum quantities */
@@ -154,7 +182,17 @@ hypre_ParCSRMatrixStatsComputePassOneLocalHost(hypre_ParCSRMatrix   *A,
       rowsum_max[0]       = hypre_max(rowsum_max[0], rowsum_max[i]);
       absrowsum_min[0]    = hypre_min(absrowsum_min[0], absrowsum_min[i]);
       absrowsum_max[0]    = hypre_max(absrowsum_max[0], absrowsum_max[i]);
+      weight_min[0]       = hypre_min(weight_min[0], weight_min[i]);
+      weight_max[0]       = hypre_max(weight_max[0], weight_max[i]);
    }
+
+   /* Preserve the interpolation weight default when there are no local diagonal entries. */
+   if (hypre_CSRMatrixNumNonzeros(diag) == 0)
+   {
+      weight_min[0] = hypre_min(weight_min[0], 1.0);
+   }
+   hypre_MatrixStatsWeightMin(stats) = weight_min[0];
+   hypre_MatrixStatsWeightMax(stats) = weight_max[0];
 
    /* Set output values */
    hypre_MatrixStatsActualNonzeros(stats) = actual_nonzeros[0];
@@ -179,6 +217,8 @@ hypre_ParCSRMatrixStatsComputePassOneLocalHost(hypre_ParCSRMatrix   *A,
    hypre_TFree(absrowsum_min, HYPRE_MEMORY_HOST);
    hypre_TFree(absrowsum_max, HYPRE_MEMORY_HOST);
    hypre_TFree(absrowsum_avg, HYPRE_MEMORY_HOST);
+   hypre_TFree(weight_min, HYPRE_MEMORY_HOST);
+   hypre_TFree(weight_max, HYPRE_MEMORY_HOST);
 
    return hypre_error_flag;
 }
@@ -389,16 +429,21 @@ hypre_ParCSRMatrixStatsComputeLocal(hypre_ParCSRMatrix *A,
       return hypre_error_flag;
    }
 
+   local_num_rows = hypre_ParCSRMatrixNumRows(A);
+   hypre_MatrixStatsNumRows(stats) = local_num_rows;
+   if (hypre_MatrixStatsExtremaOnly(stats))
+   {
+      return hypre_ParCSRMatrixStatsComputePassOneLocal(A, stats);
+   }
+
    diag = hypre_ParCSRMatrixDiag(A);
    offd = hypre_ParCSRMatrixOffd(A);
 
-   local_num_rows     = hypre_ParCSRMatrixNumRows(A);
    /* MatrixStatsNumCols is the matrix dimension. The ParCSR diag block only
     * stores the rank-local column partition, so use the global column count. */
    global_num_cols    = hypre_ParCSRMatrixGlobalNumCols(A);
    local_num_nonzeros = hypre_CSRMatrixNumNonzeros(diag) + hypre_CSRMatrixNumNonzeros(offd);
 
-   hypre_MatrixStatsNumRows(stats)     = local_num_rows;
    hypre_MatrixStatsNumCols(stats)     = global_num_cols;
    hypre_MatrixStatsNumNonzeros(stats) = (hypre_ulonglongint) local_num_nonzeros;
 
@@ -475,17 +520,21 @@ hypre_ParCSRMatrixStatsArrayCompute(HYPRE_Int                num_matrices,
 
    for (i = 0; i < num_matrices; i++)
    {
+      hypre_ParCSRMatrix *A = matrices[i];
       local_stats  = hypre_MatrixStatsCreate();
       global_stats = hypre_MatrixStatsArrayEntry(stats_array, i);
+      hypre_MatrixStatsExtremaOnly(local_stats) = hypre_MatrixStatsExtremaOnly(global_stats);
 
-      hypre_ParCSRMatrixStatsComputeLocal(matrices[i], local_stats);
-      hypre_MatrixStatsReduce(local_stats, global_stats,
-                              hypre_ParCSRMatrixComm(matrices[i]));
+      hypre_ParCSRMatrixStatsComputeLocal(A, local_stats);
+      hypre_MatrixStatsReduce(local_stats, global_stats, hypre_ParCSRMatrixComm(A));
 
-      hypre_ParCSRMatrixNumNonzeros(matrices[i]) =
-         (HYPRE_Int) hypre_MatrixStatsNumNonzeros(global_stats);
-      hypre_ParCSRMatrixDNumNonzeros(matrices[i]) =
-         (hypre_double) hypre_MatrixStatsNumNonzeros(global_stats);
+      if (!hypre_MatrixStatsExtremaOnly(local_stats))
+      {
+         hypre_ParCSRMatrixNumNonzeros(A) =
+            (HYPRE_Int) hypre_MatrixStatsNumNonzeros(global_stats);
+         hypre_ParCSRMatrixDNumNonzeros(A) =
+            (hypre_double) hypre_MatrixStatsNumNonzeros(global_stats);
+      }
 
       hypre_MatrixStatsDestroy(local_stats);
    }
