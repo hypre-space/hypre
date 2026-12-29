@@ -163,10 +163,10 @@ hypre_CSRMatrixConvert_mp (hypre_CSRMatrix *A,
    void *data, *data_mp;
    HYPRE_MemoryLocation data_location = hypre_CSRMatrixMemoryLocation(A);
 
-/* We should probably be doing a memcpy here since the matrix A could be a device,
- * but we use the accessor below instead for efficiency and only check in DEBUG mode 
- * whether A is created with the correct number of nonzeros.
-*/   
+   /* We should probably be doing a memcpy here since the matrix A could be a device,
+    * but we use the accessor below instead for efficiency and only check in DEBUG mode
+    * whether A is created with the correct number of nonzeros.
+   */
    HYPRE_Int size = hypre_CSRMatrixNumNonzeros(A);
 #if defined(HYPRE_DEBUG)
    hypre_CSRMatrixCheckSetNumNonzeros(A);
@@ -210,10 +210,10 @@ hypre_CSRMatrixCopy_mp( hypre_CSRMatrix *A, hypre_CSRMatrix *B)
    HYPRE_Precision precision_A = hypre_CSRMatrixPrecision (A);
    HYPRE_Precision precision_B = hypre_CSRMatrixPrecision (B);
 
-/* We should probably be doing a memcpy here since the matrix A could be a device,
- * but we use the accessor below instead for efficiency and only check in DEBUG mode 
- * whether A is created with the correct number of nonzeros.
-*/   
+   /* We should probably be doing a memcpy here since the matrix A could be a device,
+    * but we use the accessor below instead for efficiency and only check in DEBUG mode
+    * whether A is created with the correct number of nonzeros.
+   */
    HYPRE_Int size = hypre_CSRMatrixNumNonzeros(A);
 #if defined(HYPRE_DEBUG)
    hypre_CSRMatrixCheckSetNumNonzeros(A);

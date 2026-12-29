@@ -44,7 +44,7 @@ hypre_GetThreadNum( void )
 void
 hypre_SetNumThreads( HYPRE_Int nt )
 {
-#if defined (HYPRE_USING_OPENMP)   
+#if defined (HYPRE_USING_OPENMP)
    omp_set_num_threads(nt);
 #endif
 }

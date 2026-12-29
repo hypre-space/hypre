@@ -51,7 +51,7 @@ hypre_GPUKernelBatchedGaussJordanSolve( hypre_DeviceItem  &item,
 
    HYPRE_Int         tidx    = hypre_gpu_get_threadIdx<0>(item);
    HYPRE_Int         tidy    = hypre_gpu_get_threadIdx<1>(item);
-   
+
    /* get block id: blockIdx.y * gridDim.x + blockIdx.x */
    HYPRE_Int         btid    = hypre_gpu_get_block_id<2>(item);
 

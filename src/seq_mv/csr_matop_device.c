@@ -4221,7 +4221,7 @@ hypre_CSRMatrixILU0(hypre_CSRMatrix *A)
 {
 
 #if defined (HYPRE_USING_SYCL)
-      hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Device ILU0 not implemented for SYCL!\n");
+   hypre_error_w_msg(HYPRE_ERROR_GENERIC, "Device ILU0 not implemented for SYCL!\n");
 #else // defined(HYPRE_USING_CUSPARSE) || defined(HYPRE_USING_ROCSPARSE)
 
    /* Input matrix data */
