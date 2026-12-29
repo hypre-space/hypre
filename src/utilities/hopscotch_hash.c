@@ -10,7 +10,9 @@
 static HYPRE_Int NearestPowerOfTwo( HYPRE_Int value )
 {
    HYPRE_Int rc = 1;
-   while (rc < value)
+
+   /* Stop at the largest power of two in HYPRE_Int, since doubling it would overflow */
+   while (rc < value && rc <= HYPRE_INT_MAX / 2)
    {
       rc <<= 1;
    }
@@ -53,7 +55,7 @@ void hypre_UnorderedIntSetCreate( hypre_UnorderedIntSet *s,
    }
 
    //ADJUST INPUT ............................
-   HYPRE_Int adjInitCap = NearestPowerOfTwo(inCapacity + 4096);
+   HYPRE_Int adjInitCap = NearestPowerOfTwo(hypre_min(inCapacity, HYPRE_INT_MAX - 4096) + 4096);
    HYPRE_Int num_buckets = adjInitCap + HYPRE_HOPSCOTCH_HASH_INSERT_RANGE + 1;
    s->bucketMask = adjInitCap - 1;
 
@@ -93,7 +95,7 @@ void hypre_UnorderedBigIntSetCreate( hypre_UnorderedBigIntSet *s,
    }
 
    //ADJUST INPUT ............................
-   HYPRE_Int adjInitCap = NearestPowerOfTwo(inCapacity + 4096);
+   HYPRE_Int adjInitCap = NearestPowerOfTwo(hypre_min(inCapacity, HYPRE_INT_MAX - 4096) + 4096);
    HYPRE_Int num_buckets = adjInitCap + HYPRE_HOPSCOTCH_HASH_INSERT_RANGE + 1;
    s->bucketMask = adjInitCap - 1;
 
@@ -133,7 +135,7 @@ void hypre_UnorderedIntMapCreate( hypre_UnorderedIntMap *m,
    }
 
    //ADJUST INPUT ............................
-   HYPRE_Int adjInitCap = NearestPowerOfTwo(inCapacity + 4096);
+   HYPRE_Int adjInitCap = NearestPowerOfTwo(hypre_min(inCapacity, HYPRE_INT_MAX - 4096) + 4096);
    HYPRE_Int num_buckets = adjInitCap + HYPRE_HOPSCOTCH_HASH_INSERT_RANGE + 1;
    m->bucketMask = adjInitCap - 1;
 
@@ -170,7 +172,7 @@ void hypre_UnorderedBigIntMapCreate( hypre_UnorderedBigIntMap *m,
    }
 
    //ADJUST INPUT ............................
-   HYPRE_Int adjInitCap = NearestPowerOfTwo(inCapacity + 4096);
+   HYPRE_Int adjInitCap = NearestPowerOfTwo(hypre_min(inCapacity, HYPRE_INT_MAX - 4096) + 4096);
    HYPRE_Int num_buckets = adjInitCap + HYPRE_HOPSCOTCH_HASH_INSERT_RANGE + 1;
    m->bucketMask = adjInitCap - 1;
 
