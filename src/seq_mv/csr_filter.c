@@ -32,6 +32,7 @@ hypre_CSRMatrixTruncateDiag(hypre_CSRMatrix *A)
    hypre_CSRMatrixExtractDiagonal(A, A_a, 0);
 
    hypre_CSRMatrixInvalidateSpMVCache(A);
+   hypre_CSRMatrixInvalidateTriSolveCache(A);
 
    /* Free old matrix data */
    hypre_TFree(hypre_CSRMatrixData(A), memory_location);

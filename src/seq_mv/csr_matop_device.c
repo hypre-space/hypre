@@ -2678,6 +2678,7 @@ hypre_CSRMatrixRemoveDiagonalDevice(hypre_CSRMatrix *A)
    }
 
    hypre_CSRMatrixInvalidateSpMVCache(A);
+   hypre_CSRMatrixInvalidateTriSolveCache(A);
 
    new_ii = hypre_TAlloc(HYPRE_Int, new_nnz, HYPRE_MEMORY_DEVICE);
    new_j = hypre_TAlloc(HYPRE_Int, new_nnz, HYPRE_MEMORY_DEVICE);
@@ -2933,6 +2934,7 @@ hypre_CSRMatrixDropSmallEntriesDevice( hypre_CSRMatrix *A,
    }
 
    hypre_CSRMatrixInvalidateSpMVCache(A);
+   hypre_CSRMatrixInvalidateTriSolveCache(A);
 
    hypre_CSRMatrixNumNonzeros(A) = new_nnz;
    if (!A_ii)
@@ -3387,6 +3389,7 @@ hypre_CSRMatrixSortRow(hypre_CSRMatrix *A)
 {
    hypre_GpuProfilingPushRange("CSRMatrixSort");
 
+   hypre_CSRMatrixInvalidateTriSolveCache(A);
    hypre_CSRMatrixSortDevice(A, 0);
 
    hypre_GpuProfilingPopRange();
@@ -4154,6 +4157,11 @@ hypre_CSRMatrixTriLowerUpperSolveOnemklsparse(char              uplo,
    /* Generate csrsv data if necessary */
    if (!csrsv_data)
    {
+      /* Renew the handle, since it keeps the values used in a previous trsv optimization */
+      hypre_GpuMatDataDestroy(hypre_CSRMatrixGPUMatData(A));
+      hypre_CSRMatrixGPUMatData(A) = NULL;
+      handle_A = hypre_CSRMatrixGPUMatHandle(A);
+
       hypre_CSRMatrixCsrsvData(A) = hypre_CsrsvDataCreate();
       csrsv_data = hypre_CSRMatrixCsrsvData(A);
 

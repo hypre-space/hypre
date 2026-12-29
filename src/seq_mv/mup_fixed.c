@@ -193,6 +193,14 @@ hypre_CSRMatrixInitialize( hypre_CSRMatrix *matrix )
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
+hypre_CSRMatrixInvalidateTriSolveCache( hypre_CSRMatrix *matrix )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_CSRMatrixInvalidateTriSolveCache)( matrix );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
 hypre_CSRMatrixJtoBigJ( hypre_CSRMatrix *matrix )
 {
    return HYPRE_CURRENTPRECISION_FUNC(hypre_CSRMatrixJtoBigJ)( matrix );

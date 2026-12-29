@@ -14,4 +14,6 @@ mpirun -np 4 ./ij -cheby_eig_est 10 -cheby_order 4 -cheby_variant 0 -cheby_scale
 mpirun -np 4 ./ij -solver 3 -cheby_eig_est 0 -cheby_order 3 -cheby_variant 1 -cheby_scale 1 -rlx 16 -negA 0 > posneg.out.403.p
 mpirun -np 4 ./ij -solver 3 -cheby_eig_est 0 -cheby_order 3 -cheby_variant 1 -cheby_scale 1 -rlx 16 -negA 1 > posneg.out.403.n
 
-
+## Solve Ax=b twice, with and without scaling A and b in between, convergence should be the same
+mpirun -np 2 ./ij -solver 0 -rhsrand -rlx 6 -second_time 1 > posneg.out.404.a
+mpirun -np 2 ./ij -solver 0 -rhsrand -rlx 6 -second_time 1 -second_time_scale 4 > posneg.out.404.b

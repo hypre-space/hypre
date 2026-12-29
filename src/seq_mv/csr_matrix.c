@@ -94,6 +94,30 @@ hypre_CSRMatrixDestroy( hypre_CSRMatrix *matrix )
 }
 
 /*--------------------------------------------------------------------------
+ * hypre_CSRMatrixInvalidateTriSolveCache
+ *--------------------------------------------------------------------------*/
+
+/* Drop the copies of the matrix entries and the analysis saved by the device triangular solves.
+ * This must be called whenever the entries of an existing matrix are modified in place. */
+HYPRE_Int
+hypre_CSRMatrixInvalidateTriSolveCache( hypre_CSRMatrix *matrix )
+{
+#if defined(HYPRE_USING_CUSPARSE) || defined(HYPRE_USING_ROCSPARSE) || defined(HYPRE_USING_ONEMKLSPARSE)
+   if (matrix)
+   {
+      hypre_CsrsvDataDestroy(hypre_CSRMatrixCsrsvData(matrix));
+      hypre_CSRMatrixCsrsvData(matrix) = NULL;
+      hypre_TFree(hypre_CSRMatrixSortedJ(matrix), HYPRE_MEMORY_DEVICE);
+      hypre_TFree(hypre_CSRMatrixSortedData(matrix), HYPRE_MEMORY_DEVICE);
+   }
+#else
+   HYPRE_UNUSED_VAR(matrix);
+#endif
+
+   return hypre_error_flag;
+}
+
+/*--------------------------------------------------------------------------
  * hypre_CSRMatrixInitialize
  *--------------------------------------------------------------------------*/
 
@@ -242,6 +266,7 @@ hypre_CSRMatrixResize( hypre_CSRMatrix *matrix,
    }
 
    hypre_CSRMatrixInvalidateSpMVCache(matrix);
+   hypre_CSRMatrixInvalidateTriSolveCache(matrix);
 
    return 0;
 }
@@ -902,6 +927,8 @@ hypre_CSRMatrixCopy( hypre_CSRMatrix *A, hypre_CSRMatrix *B, HYPRE_Int copy_data
    HYPRE_MemoryLocation memory_location_A = hypre_CSRMatrixMemoryLocation(A);
    HYPRE_MemoryLocation memory_location_B = hypre_CSRMatrixMemoryLocation(B);
 
+   hypre_CSRMatrixInvalidateTriSolveCache(B);
+
    hypre_TMemcpy(B_i, A_i, HYPRE_Int, num_rows + 1, memory_location_B, memory_location_A);
 
    if (A_rownnz)
@@ -991,6 +1018,7 @@ hypre_CSRMatrixMigrate( hypre_CSRMatrix     *A,
         hypre_GetActualMemLocation(old_memory_location) )
    {
       hypre_CSRMatrixInvalidateSpMVCache(A);
+      hypre_CSRMatrixInvalidateTriSolveCache(A);
 
       /* A takes ownership of `j`, `bigj`, and `data` since they will be allocated */
       hypre_CSRMatrixOwnsData(A) = 1;
@@ -1487,6 +1515,8 @@ hypre_CSRMatrixEliminateRowsCols(hypre_CSRMatrix *A,
    HYPRE_Int         i, j;
    HYPRE_Int         irow;
 
+   hypre_CSRMatrixInvalidateTriSolveCache(A);
+
    /* Remove the columns */
    for (i = 0; i < nnz; i++)
    {
@@ -1567,6 +1597,7 @@ hypre_CSRMatrixResetData(hypre_CSRMatrix  *matrix)
    }
    /* Free data array if already present */
    hypre_CSRMatrixInvalidateSpMVCache(matrix);
+   hypre_CSRMatrixInvalidateTriSolveCache(matrix);
 
    if (hypre_CSRMatrixData(matrix))
    {
