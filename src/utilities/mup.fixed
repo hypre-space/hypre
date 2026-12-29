@@ -44,6 +44,7 @@ hypre_GetGpuAwareMPI
 hypre_GetMemoryLocationName
 hypre_GetPointerLocation
 hypre_GetSimpleThreadPartition
+hypre_GetThreadNum
 hypre_GetTiming_fcn
 hypre_GpuProfilingPopRange
 hypre_GpuProfilingPushRange
@@ -151,6 +152,8 @@ hypre_MemPrefetch
 hypre_Memcpy
 hypre_MemoryPrintUsage
 hypre_Memset
+hypre_NumActiveThreads
+hypre_NumThreads
 hypre_PrefixSumInt
 hypre_PrintTiming_fcn
 hypre_Rand
@@ -166,6 +169,7 @@ hypre_SetGpuAwareMPI
 hypre_SetInitialized
 hypre_SetLogLevel
 hypre_SetLogLevelSaved
+hypre_SetNumThreads
 hypre_SetSpGemmAlgorithm
 hypre_SetSpGemmBinned
 hypre_SetSpGemmRownnzEstimateMethod

@@ -342,6 +342,13 @@ void
 hypre_GetSimpleThreadPartition_long_dbl( HYPRE_Int *begin, HYPRE_Int *end, HYPRE_Int n );
 
 HYPRE_Int
+hypre_GetThreadNum_flt( void );
+HYPRE_Int
+hypre_GetThreadNum_dbl( void );
+HYPRE_Int
+hypre_GetThreadNum_long_dbl( void );
+
+HYPRE_Int
 hypre_GetTiming_fcn_flt( const char *heading, hypre_float *wall_time_ptr, MPI_Comm comm );
 HYPRE_Int
 hypre_GetTiming_fcn_dbl( const char *heading, hypre_double *wall_time_ptr, MPI_Comm comm );
@@ -1077,6 +1084,20 @@ void *
 hypre_Memset_long_dbl( void *ptr, HYPRE_Int value, size_t num, HYPRE_MemoryLocation location );
 
 HYPRE_Int
+hypre_NumActiveThreads_flt( void );
+HYPRE_Int
+hypre_NumActiveThreads_dbl( void );
+HYPRE_Int
+hypre_NumActiveThreads_long_dbl( void );
+
+HYPRE_Int
+hypre_NumThreads_flt( void );
+HYPRE_Int
+hypre_NumThreads_dbl( void );
+HYPRE_Int
+hypre_NumThreads_long_dbl( void );
+
+HYPRE_Int
 hypre_PrefixSumInt_flt( HYPRE_Int nvals, HYPRE_Int *vals, HYPRE_Int *sums );
 HYPRE_Int
 hypre_PrefixSumInt_dbl( HYPRE_Int nvals, HYPRE_Int *vals, HYPRE_Int *sums );
@@ -1180,6 +1201,13 @@ HYPRE_Int
 hypre_SetLogLevelSaved_dbl( HYPRE_Int log_level_saved );
 HYPRE_Int
 hypre_SetLogLevelSaved_long_dbl( HYPRE_Int log_level_saved );
+
+void
+hypre_SetNumThreads_flt( HYPRE_Int nt );
+void
+hypre_SetNumThreads_dbl( HYPRE_Int nt );
+void
+hypre_SetNumThreads_long_dbl( HYPRE_Int nt );
 
 HYPRE_Int
 hypre_SetSpGemmAlgorithm_flt( HYPRE_Int value );
