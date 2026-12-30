@@ -537,7 +537,8 @@ hypre_ILUSetup( void               *ilu_vdata,
                      hypre_ParKrylovScaleVector,
                      hypre_ParKrylovAxpy,
                      hypre_ParKrylovIdentitySetup, //parCSR A -- inactive
-                     hypre_ParKrylovIdentity ); //parCSR A -- inactive
+                     hypre_ParKrylovIdentity, //parCSR A -- inactive
+                     hypre_ParKrylovPrecondCall );
                schur_solver = ( (HYPRE_Solver) hypre_GMRESCreate( gmres_functions ) );
 
                /* setup GMRES parameters */
@@ -854,7 +855,8 @@ hypre_ILUSetup( void               *ilu_vdata,
                   hypre_ParKrylovScaleVector,
                   hypre_ParKrylovAxpy,
                   hypre_ParKrylovIdentitySetup, //parCSR A -- inactive
-                  hypre_ParKrylovIdentity ); //parCSR A -- inactive
+                  hypre_ParKrylovIdentity, //parCSR A -- inactive
+                  hypre_ParKrylovPrecondCall );
             schur_solver = (HYPRE_Solver) hypre_GMRESCreate(gmres_functions);
 
             /* setup GMRES parameters */
@@ -978,7 +980,8 @@ hypre_ILUSetup( void               *ilu_vdata,
                      hypre_ParKrylovScaleVector,
                      hypre_ParKrylovAxpy,
                      hypre_ParKrylovIdentitySetup, //parCSR A -- inactive
-                     hypre_ParKrylovIdentity ); //parCSR A -- inactive
+                     hypre_ParKrylovIdentity, //parCSR A -- inactive
+                     hypre_ParKrylovPrecondCall );
                schur_solver = (HYPRE_Solver) hypre_GMRESCreate(gmres_functions);
 
                /* setup GMRES parameters */

@@ -463,6 +463,7 @@
 #undef hypre_StructKrylovMatvec
 #undef hypre_StructKrylovMatvecCreate
 #undef hypre_StructKrylovMatvecDestroy
+#undef hypre_StructKrylovPrecondCall
 #undef hypre_StructKrylovScaleVector
 #undef hypre_StructKrylovSetRandomValues
 #undef hypre_StructMatPrecPrintLogging

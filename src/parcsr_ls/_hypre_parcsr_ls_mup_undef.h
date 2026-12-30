@@ -1753,6 +1753,7 @@
 #undef hypre_ParKrylovMatvecCreate
 #undef hypre_ParKrylovMatvecDestroy
 #undef hypre_ParKrylovMatvecT
+#undef hypre_ParKrylovPrecondCall
 #undef hypre_ParKrylovScaleVector
 #undef hypre_ParMPSchwarzSolve
 #undef hypre_ParPrintVector

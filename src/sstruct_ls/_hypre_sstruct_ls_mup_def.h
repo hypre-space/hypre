@@ -242,6 +242,7 @@
 #define hypre_SStructKrylovMatvec HYPRE_FIXEDPRECISION_FUNC ( hypre_SStructKrylovMatvec )
 #define hypre_SStructKrylovMatvecCreate HYPRE_FIXEDPRECISION_FUNC ( hypre_SStructKrylovMatvecCreate )
 #define hypre_SStructKrylovMatvecDestroy HYPRE_FIXEDPRECISION_FUNC ( hypre_SStructKrylovMatvecDestroy )
+#define hypre_SStructKrylovPrecondCall HYPRE_FIXEDPRECISION_FUNC ( hypre_SStructKrylovPrecondCall )
 #define hypre_SStructKrylovPrintVector HYPRE_FIXEDPRECISION_FUNC ( hypre_SStructKrylovPrintVector )
 #define hypre_SStructKrylovScaleVector HYPRE_FIXEDPRECISION_FUNC ( hypre_SStructKrylovScaleVector )
 #define hypre_SStructSetRandomValues HYPRE_FIXEDPRECISION_FUNC ( hypre_SStructSetRandomValues )

@@ -385,11 +385,11 @@ HYPRE_Int
 hypre_ParILURAPSchurGMRESMatvecDevice_long_dbl( void *matvec_data, hypre_long_double alpha, void *ilu_vdata, void *x, hypre_long_double beta, void *y );
 
 HYPRE_Int
-hypre_ParILURAPSchurGMRESSolveDevice_flt( void *ilu_vdata, void *ilu_vdata2, hypre_ParVector *par_f, hypre_ParVector *par_u );
+hypre_ParILURAPSchurGMRESSolveDevice_flt( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A, hypre_ParVector *par_f, hypre_ParVector *par_u );
 HYPRE_Int
-hypre_ParILURAPSchurGMRESSolveDevice_dbl( void *ilu_vdata, void *ilu_vdata2, hypre_ParVector *par_f, hypre_ParVector *par_u );
+hypre_ParILURAPSchurGMRESSolveDevice_dbl( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A, hypre_ParVector *par_f, hypre_ParVector *par_u );
 HYPRE_Int
-hypre_ParILURAPSchurGMRESSolveDevice_long_dbl( void *ilu_vdata, void *ilu_vdata2, hypre_ParVector *par_f, hypre_ParVector *par_u );
+hypre_ParILURAPSchurGMRESSolveDevice_long_dbl( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A, hypre_ParVector *par_f, hypre_ParVector *par_u );
 
 HYPRE_Int
 hypre_ParILUSchurGMRESCommInfoDevice_flt( void *ilu_vdata, HYPRE_Int *my_id, HYPRE_Int *num_procs );
@@ -399,11 +399,11 @@ HYPRE_Int
 hypre_ParILUSchurGMRESCommInfoDevice_long_dbl( void *ilu_vdata, HYPRE_Int *my_id, HYPRE_Int *num_procs );
 
 HYPRE_Int
-hypre_ParILUSchurGMRESDummySolveDevice_flt( void *ilu_vdata, void *ilu_vdata2, hypre_ParVector *f, hypre_ParVector *u );
+hypre_ParILUSchurGMRESDummySolveDevice_flt( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A, hypre_ParVector *f, hypre_ParVector *u );
 HYPRE_Int
-hypre_ParILUSchurGMRESDummySolveDevice_dbl( void *ilu_vdata, void *ilu_vdata2, hypre_ParVector *f, hypre_ParVector *u );
+hypre_ParILUSchurGMRESDummySolveDevice_dbl( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A, hypre_ParVector *f, hypre_ParVector *u );
 HYPRE_Int
-hypre_ParILUSchurGMRESDummySolveDevice_long_dbl( void *ilu_vdata, void *ilu_vdata2, hypre_ParVector *f, hypre_ParVector *u );
+hypre_ParILUSchurGMRESDummySolveDevice_long_dbl( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A, hypre_ParVector *f, hypre_ParVector *u );
 
 HYPRE_Int
 hypre_ParILUSchurGMRESMatvecDevice_flt( void *matvec_data, hypre_float alpha, void *ilu_vdata, void *x, hypre_float beta, void *y );

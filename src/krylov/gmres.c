@@ -36,7 +36,8 @@ hypre_GMRESFunctionsCreate(
    hypre_KrylovPtrToScaleVector        ScaleVector,
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
-   hypre_KrylovPtrToPrecond            Precond
+   hypre_KrylovPtrToPrecond            Precond,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 )
 {
    hypre_GMRESFunctions * gmres_functions;
@@ -60,6 +61,7 @@ hypre_GMRESFunctionsCreate(
    /* default preconditioner must be set here but can be changed later... */
    gmres_functions->precond_setup = PrecondSetup;
    gmres_functions->precond       = Precond;
+   gmres_functions->precond_call  = PrecondCall;
 
    return gmres_functions;
 }
@@ -253,7 +255,7 @@ hypre_GMRESSetup( void *gmres_vdata,
       (gmres_data -> matvec_data) = (*(gmres_functions->MatvecCreate))(A, x);
    }
 
-   precond_setup(precond_data, precond_Mat, b, x);
+   (*(gmres_functions->precond_call))(precond_setup, precond_data, precond_Mat, b, x);
 
    /*-----------------------------------------------------
     * Allocate space for log info
@@ -614,7 +616,7 @@ hypre_GMRESSolve(void  *gmres_vdata,
          i++;
          iter++;
          (*(gmres_functions->ClearVector))(r);
-         precond(precond_data, precond_Mat, p[i - 1], r);
+         (*(gmres_functions->precond_call))(precond, precond_data, precond_Mat, p[i - 1], r);
          (*(gmres_functions->Matvec))(matvec_data, 1.0, A, r, 0.0, p[i]);
 
          /* modified Gram_Schmidt */
@@ -701,7 +703,7 @@ hypre_GMRESSolve(void  *gmres_vdata,
 
                /* Apply preconditioner to get the correction */
                (*(gmres_functions->ClearVector))(w);
-               precond(precond_data, precond_Mat, w_3, w);
+               (*(gmres_functions->precond_call))(precond, precond_data, precond_Mat, w_3, w);
 
                /* Compute current approximate solution x_i = x_0 + correction */
                (*(gmres_functions->CopyVector))(x, w_3);
@@ -802,7 +804,7 @@ hypre_GMRESSolve(void  *gmres_vdata,
                }
                (*(gmres_functions->ClearVector))(r);
                /* find correction (in r) */
-               precond(precond_data, precond_Mat, w, r);
+               (*(gmres_functions->precond_call))(precond, precond_data, precond_Mat, w, r);
                /* copy current solution (x) to w (don't want to over-write x)*/
                (*(gmres_functions->CopyVector))(x, w);
 
@@ -846,7 +848,8 @@ hypre_GMRESSolve(void  *gmres_vdata,
                      (*(gmres_functions->Axpy))(rs_2[i - 1], p[i - 1], w);
                      (*(gmres_functions->ClearVector))(r);
                      /* apply the preconditioner */
-                     precond(precond_data, precond_Mat, w, r);
+                     (*(gmres_functions->precond_call))(precond, precond_data, precond_Mat,
+                                                        w, r);
                      /* now r contains x_i - x_i-1 */
                   }
                   /* find the norm of x_i - x_i-1 */
@@ -902,7 +905,7 @@ hypre_GMRESSolve(void  *gmres_vdata,
 
       (*(gmres_functions->ClearVector))(r);
       /* find correction (in r) */
-      precond(precond_data, precond_Mat, w, r);
+      (*(gmres_functions->precond_call))(precond, precond_data, precond_Mat, w, r);
 
       /* update current solution x (in x) */
       (*(gmres_functions->Axpy))(1.0, r, x);
@@ -943,7 +946,8 @@ hypre_GMRESSolve(void  *gmres_vdata,
                   (*(gmres_functions->Axpy))(rs[i - 1], p[i - 1], w);
                   (*(gmres_functions->ClearVector))(r);
                   /* apply the preconditioner */
-                  precond(precond_data, precond_Mat, w, r);
+                  (*(gmres_functions->precond_call))(precond, precond_data, precond_Mat,
+                                                     w, r);
                   /* find the norm of x_i - x_i-1 */
                   (*(gmres_functions->InnerProd))(r, r, &num_tags, &iprod);
                   w_norm = hypre_sqrt(iprod[0]);

@@ -435,9 +435,9 @@ hypre_ParILURAPSchurGMRESMatvecDevice( void *matvec_data, HYPRE_Complex alpha, v
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
-hypre_ParILURAPSchurGMRESSolveDevice( void *ilu_vdata, void *ilu_vdata2, hypre_ParVector *par_f, hypre_ParVector *par_u )
+hypre_ParILURAPSchurGMRESSolveDevice( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A, hypre_ParVector *par_f, hypre_ParVector *par_u )
 {
-   return HYPRE_CURRENTPRECISION_FUNC(hypre_ParILURAPSchurGMRESSolveDevice)( ilu_vdata, ilu_vdata2, par_f, par_u );
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_ParILURAPSchurGMRESSolveDevice)( ilu_vdata, A, par_f, par_u );
 }
 
 /*--------------------------------------------------------------------------*/
@@ -451,9 +451,9 @@ hypre_ParILUSchurGMRESCommInfoDevice( void *ilu_vdata, HYPRE_Int *my_id, HYPRE_I
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
-hypre_ParILUSchurGMRESDummySolveDevice( void *ilu_vdata, void *ilu_vdata2, hypre_ParVector *f, hypre_ParVector *u )
+hypre_ParILUSchurGMRESDummySolveDevice( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A, hypre_ParVector *f, hypre_ParVector *u )
 {
-   return HYPRE_CURRENTPRECISION_FUNC(hypre_ParILUSchurGMRESDummySolveDevice)( ilu_vdata, ilu_vdata2, f, u );
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_ParILUSchurGMRESDummySolveDevice)( ilu_vdata, A, f, u );
 }
 
 /*--------------------------------------------------------------------------*/

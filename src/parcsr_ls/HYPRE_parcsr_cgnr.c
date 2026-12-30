@@ -39,7 +39,8 @@ HYPRE_ParCSRCGNRCreate( MPI_Comm comm, HYPRE_Solver *solver )
          hypre_ParKrylovAxpy,
          hypre_ParKrylovIdentitySetup,
          hypre_ParKrylovIdentity,
-         hypre_ParKrylovIdentity );
+         hypre_ParKrylovIdentity,
+         hypre_ParKrylovPrecondCall );
    *solver = ( (HYPRE_Solver) hypre_CGNRCreate( cgnr_functions) );
 
    return hypre_error_flag;

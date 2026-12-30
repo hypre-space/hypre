@@ -7681,9 +7681,9 @@ hypre_ParILURAPSchurGMRESMatvecHost( void *matvec_data, HYPRE_Complex alpha, voi
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
-hypre_ParILURAPSchurGMRESSolveHost( void *ilu_vdata, void *ilu_vdata2, hypre_ParVector *f, hypre_ParVector *u )
+hypre_ParILURAPSchurGMRESSolveHost( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A, hypre_ParVector *f, hypre_ParVector *u )
 {
-   return HYPRE_CURRENTPRECISION_FUNC(hypre_ParILURAPSchurGMRESSolveHost)( ilu_vdata, ilu_vdata2, f, u );
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_ParILURAPSchurGMRESSolveHost)( ilu_vdata, A, f, u );
 }
 
 /*--------------------------------------------------------------------------*/
@@ -7844,6 +7844,14 @@ HYPRE_Int
 hypre_ParKrylovMatvecT( void *matvec_data, HYPRE_Complex alpha, void *A, void *x, HYPRE_Complex beta, void *y )
 {
    return HYPRE_CURRENTPRECISION_FUNC(hypre_ParKrylovMatvecT)( matvec_data, alpha, A, x, beta, y );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
+hypre_ParKrylovPrecondCall( hypre_KrylovPtrToPrecond precond, void *vdata, void *A, void *b, void *x )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_ParKrylovPrecondCall)( precond, vdata, A, b, x );
 }
 
 /*--------------------------------------------------------------------------*/

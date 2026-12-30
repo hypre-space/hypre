@@ -44,4 +44,15 @@ typedef HYPRE_Int  (*hypre_KrylovPtrToMassAxpy)          (HYPRE_Complex *alpha, 
 typedef HYPRE_Int  (*hypre_KrylovPtrToModifyPC)          (void *precond_data, HYPRE_Int iteration,
                                                           HYPRE_Real rel_residual_norm );
 
+/*--------------------------------------------------------------------------
+ * hypre_KrylovPtrToPrecondCall
+ *
+ * Calls preconditioner setup, solve, and transpose solve functions through their
+ * interface-specific types (e.g. HYPRE_PtrToParSolverFcn), since calling them
+ * through the generic pointer type would be undefined behavior.
+ *--------------------------------------------------------------------------*/
+
+typedef HYPRE_Int  (*hypre_KrylovPtrToPrecondCall)       (hypre_KrylovPtrToPrecond precond,
+                                                          void *vdata, void *A, void *b, void *x);
+
 #endif

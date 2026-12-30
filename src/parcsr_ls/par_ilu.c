@@ -3037,13 +3037,13 @@ hypre_ILULocalRCMReverse(HYPRE_Int *perm, HYPRE_Int start, HYPRE_Int end)
  *--------------------------------------------------------------------------*/
 
 HYPRE_Int
-hypre_ParILUSchurGMRESDummySolveDevice( void             *ilu_vdata,
-                                        void             *ilu_vdata2,
+hypre_ParILUSchurGMRESDummySolveDevice( HYPRE_Solver      ilu_vdata,
+                                        HYPRE_ParCSRMatrix A,
                                         hypre_ParVector  *f,
                                         hypre_ParVector  *u )
 {
    HYPRE_UNUSED_VAR(ilu_vdata);
-   HYPRE_UNUSED_VAR(ilu_vdata2);
+   HYPRE_UNUSED_VAR(A);
 
    hypre_ParILUData    *ilu_data = (hypre_ParILUData*) ilu_vdata;
    hypre_ParCSRMatrix  *S        = hypre_ParILUDataMatS(ilu_data);
@@ -3085,13 +3085,13 @@ hypre_ParILUSchurGMRESCommInfoDevice(void       *ilu_vdata,
  *--------------------------------------------------------------------------*/
 
 HYPRE_Int
-hypre_ParILURAPSchurGMRESSolveDevice( void               *ilu_vdata,
-                                      void               *ilu_vdata2,
+hypre_ParILURAPSchurGMRESSolveDevice( HYPRE_Solver        ilu_vdata,
+                                      HYPRE_ParCSRMatrix  A,
                                       hypre_ParVector    *par_f,
                                       hypre_ParVector    *par_u )
 {
    HYPRE_UNUSED_VAR(ilu_vdata);
-   HYPRE_UNUSED_VAR(ilu_vdata2);
+   HYPRE_UNUSED_VAR(A);
 
    hypre_ParILUData        *ilu_data  = (hypre_ParILUData*) ilu_vdata;
    hypre_ParCSRMatrix      *S         = hypre_ParILUDataMatS(ilu_data);
@@ -3330,12 +3330,12 @@ hypre_ParILURAPSchurGMRESMatvecDevice( void           *matvec_data,
  *--------------------------------------------------------------------------*/
 
 HYPRE_Int
-hypre_ParILURAPSchurGMRESSolveHost( void               *ilu_vdata,
-                                    void               *ilu_vdata2,
+hypre_ParILURAPSchurGMRESSolveHost( HYPRE_Solver        ilu_vdata,
+                                    HYPRE_ParCSRMatrix  A,
                                     hypre_ParVector    *f,
                                     hypre_ParVector    *u )
 {
-   HYPRE_UNUSED_VAR(ilu_vdata2);
+   HYPRE_UNUSED_VAR(A);
 
    hypre_ParILUData        *ilu_data     = (hypre_ParILUData*) ilu_vdata;
    hypre_ParCSRMatrix      *L            = hypre_ParILUDataMatLModified(ilu_data);

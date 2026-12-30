@@ -2025,6 +2025,14 @@ hypre_StructKrylovMatvecDestroy( void *matvec_data )
 /*--------------------------------------------------------------------------*/
 
 HYPRE_Int
+hypre_StructKrylovPrecondCall( hypre_KrylovPtrToPrecond precond, void *vdata, void *A, void *b, void *x )
+{
+   return HYPRE_CURRENTPRECISION_FUNC(hypre_StructKrylovPrecondCall)( precond, vdata, A, b, x );
+}
+
+/*--------------------------------------------------------------------------*/
+
+HYPRE_Int
 hypre_StructKrylovScaleVector( HYPRE_Complex alpha, void *x )
 {
    return HYPRE_CURRENTPRECISION_FUNC(hypre_StructKrylovScaleVector)( alpha, x );

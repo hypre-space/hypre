@@ -43,7 +43,8 @@ hypre_PCGFunctionsCreate(
    hypre_KrylovPtrToScaleVector        ScaleVector,
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
-   hypre_KrylovPtrToPrecond            Precond
+   hypre_KrylovPtrToPrecond            Precond,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 )
 {
    hypre_PCGFunctions * pcg_functions;
@@ -66,6 +67,7 @@ hypre_PCGFunctionsCreate(
    /* default preconditioner must be set here but can be changed later... */
    pcg_functions->precond_setup = PrecondSetup;
    pcg_functions->precond       = Precond;
+   pcg_functions->precond_call  = PrecondCall;
 
    return pcg_functions;
 }
@@ -257,7 +259,7 @@ hypre_PCGSetup( void *pcg_vdata,
       (pcg_data -> v) = (*(pcg_functions->CreateVector))(b);
    }
 
-   precond_setup(precond_data, precond_Mat, b, x);
+   (*(pcg_functions->precond_call))(precond_setup, precond_data, precond_Mat, b, x);
 
    /*-----------------------------------------------------
     * Allocate space for log info
@@ -415,7 +417,7 @@ hypre_PCGSolve( void *pcg_vdata,
    {
       /* bi_prod = <C*b,b> */
       (*(pcg_functions->ClearVector))(p);
-      precond(precond_data, precond_Mat, b, p);
+      (*(pcg_functions->precond_call))(precond, precond_data, precond_Mat, b, p);
       bi_prod = (*(pcg_functions->InnerProd))(p, b);
       if (print_level > 1 && my_id == 0)
       {
@@ -499,7 +501,7 @@ hypre_PCGSolve( void *pcg_vdata,
    //hypre_ParVectorUpdateHost(r);
    /* p = C*r */
    (*(pcg_functions->ClearVector))(p);
-   precond(precond_data, precond_Mat, r, p);
+   (*(pcg_functions->precond_call))(precond, precond_data, precond_Mat, r, p);
 
    /* gamma = <r,p> = <r,Cr> */
    gamma = (*(pcg_functions->InnerProd))(r, p);
@@ -686,7 +688,7 @@ hypre_PCGSolve( void *pcg_vdata,
                HYPRE_Real r2ob2;
                /* v = C*s = C*(r_old-r_new) */
                (*(pcg_functions->ClearVector))(v);
-               precond(precond_data, precond_Mat, s, v);
+               (*(pcg_functions->precond_call))(precond, precond_data, precond_Mat, s, v);
                /* <s,v> */
                r2ob2 = (*(pcg_functions->InnerProd))(s, v) / bi_prod;
                if ( r2ob2 < rtol * rtol )
@@ -720,7 +722,7 @@ hypre_PCGSolve( void *pcg_vdata,
 
       /* s = C*r */
       (*(pcg_functions->ClearVector))(s);
-      precond(precond_data, precond_Mat, r, s);
+      (*(pcg_functions->precond_call))(precond, precond_data, precond_Mat, r, s);
 
       /* gamma = <r,s> */
       gamma = (*(pcg_functions->InnerProd))(r, s);
@@ -826,7 +828,7 @@ hypre_PCGSolve( void *pcg_vdata,
          {
             /* s = C*r */
             (*(pcg_functions->ClearVector))(s);
-            precond(precond_data, precond_Mat, r, s);
+            (*(pcg_functions->precond_call))(precond, precond_data, precond_Mat, r, s);
             /* iprod = gamma = <r,s> */
             i_prod = (*(pcg_functions->InnerProd))(r, s);
             gamma = i_prod;
@@ -860,7 +862,7 @@ hypre_PCGSolve( void *pcg_vdata,
             {
                /* compute preconditioned resdidual - s = C*r */
                (*(pcg_functions->ClearVector))(s);
-               precond(precond_data, precond_Mat, r, s);
+               (*(pcg_functions->precond_call))(precond, precond_data, precond_Mat, r, s);
                /* iprod = gamma = <r,s> */
                gamma = (*(pcg_functions->InnerProd))(r, s);
             }

@@ -40,7 +40,8 @@ HYPRE_ParCSRLGMRESCreate( MPI_Comm comm, HYPRE_Solver *solver )
          hypre_ParKrylovScaleVector,
          hypre_ParKrylovAxpy,
          hypre_ParKrylovIdentitySetup,
-         hypre_ParKrylovIdentity );
+         hypre_ParKrylovIdentity,
+         hypre_ParKrylovPrecondCall );
    *solver = ( (HYPRE_Solver) hypre_LGMRESCreate( lgmres_functions ) );
 
    return hypre_error_flag;

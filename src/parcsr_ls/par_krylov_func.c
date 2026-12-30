@@ -351,3 +351,29 @@ hypre_ParKrylovIdentity( void *vdata,
 
    return ( hypre_ParKrylovCopyVector( b, x ) );
 }
+
+/*--------------------------------------------------------------------------
+ * hypre_ParKrylovPrecondCall
+ *
+ * Call a preconditioner function stored as a hypre_KrylovPtrToPrecond through its
+ * actual type, HYPRE_PtrToParSolverFcn.  The identity functions (the default
+ * preconditioner) are defined with the generic type, so they are called as is.
+ *--------------------------------------------------------------------------*/
+
+HYPRE_Int
+hypre_ParKrylovPrecondCall( hypre_KrylovPtrToPrecond  precond,
+                            void                     *vdata,
+                            void                     *A,
+                            void                     *b,
+                            void                     *x )
+{
+   if (precond == hypre_ParKrylovIdentity || precond == hypre_ParKrylovIdentitySetup)
+   {
+      return precond(vdata, A, b, x);
+   }
+
+   return ( (HYPRE_PtrToParSolverFcn) precond )( (HYPRE_Solver) vdata,
+                                                 (HYPRE_ParCSRMatrix) A,
+                                                 (HYPRE_ParVector) b,
+                                                 (HYPRE_ParVector) x );
+}

@@ -38,7 +38,8 @@ hypre_COGMRESFunctionsCreate(
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToMassAxpy           MassAxpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
-   hypre_KrylovPtrToPrecond            Precond
+   hypre_KrylovPtrToPrecond            Precond,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 )
 {
    hypre_COGMRESFunctions * cogmres_functions;
@@ -65,6 +66,7 @@ hypre_COGMRESFunctionsCreate(
    /* default preconditioner must be set here but can be changed later... */
    cogmres_functions->precond_setup     = PrecondSetup;
    cogmres_functions->precond           = Precond;
+   cogmres_functions->precond_call      = PrecondCall;
 
    return cogmres_functions;
 }
@@ -236,7 +238,7 @@ hypre_COGMRESSetup( void *cogmres_vdata,
       (cogmres_data -> matvec_data) = (*(cogmres_functions->MatvecCreate))(A, x);
    }
 
-   precond_setup(precond_data, A, b, x);
+   (*(cogmres_functions->precond_call))(precond_setup, precond_data, A, b, x);
 
    /*-----------------------------------------------------
     * Allocate space for log info
@@ -537,7 +539,7 @@ hypre_COGMRESSolve(void  *cogmres_vdata,
 
          (*(cogmres_functions->ClearVector))(r);
 
-         precond(precond_data, A, p[i - 1], r);
+         (*(cogmres_functions->precond_call))(precond, precond_data, A, p[i - 1], r);
          (*(cogmres_functions->Matvec))(matvec_data, 1.0, A, r, 0.0, p[i]);
          for (j = 0; j < i; j++)
          {
@@ -678,7 +680,7 @@ hypre_COGMRESSolve(void  *cogmres_vdata,
 
                (*(cogmres_functions->ClearVector))(r);
                /* find correction (in r) */
-               precond(precond_data, A, w, r);
+               (*(cogmres_functions->precond_call))(precond, precond_data, A, w, r);
                /* copy current solution (x) to w (don't want to over-write x)*/
                (*(cogmres_functions->CopyVector))(x, w);
 
@@ -713,7 +715,7 @@ hypre_COGMRESSolve(void  *cogmres_vdata,
                      (*(cogmres_functions->Axpy))(rs_2[i - 1], p[i - 1], w);
                      (*(cogmres_functions->ClearVector))(r);
                      /* apply the preconditioner */
-                     precond(precond_data, A, w, r);
+                     (*(cogmres_functions->precond_call))(precond, precond_data, A, w, r);
                      /* now r contains x_i - x_i-1 */
                   }
                   /* find the norm of x_i - x_i-1 */
@@ -763,7 +765,7 @@ hypre_COGMRESSolve(void  *cogmres_vdata,
 
       (*(cogmres_functions->ClearVector))(r);
       /* find correction (in r) */
-      precond(precond_data, A, w, r);
+      (*(cogmres_functions->precond_call))(precond, precond_data, A, w, r);
 
       /* update current solution x (in x) */
       (*(cogmres_functions->Axpy))(1.0, r, x);
@@ -797,7 +799,7 @@ hypre_COGMRESSolve(void  *cogmres_vdata,
                   (*(cogmres_functions->Axpy))(rs[i - 1], p[i - 1], w);
                   (*(cogmres_functions->ClearVector))(r);
                   /* apply the preconditioner */
-                  precond(precond_data, A, w, r);
+                  (*(cogmres_functions->precond_call))(precond, precond_data, A, w, r);
                   /* find the norm of x_i - x_i-1 */
                   w_norm = hypre_sqrt( (*(cogmres_functions->InnerProd))(r, r) );
                   relative_error = w_norm / x_norm;

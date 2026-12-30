@@ -6670,11 +6670,11 @@ HYPRE_Int
 hypre_ParILURAPSchurGMRESMatvecHost_long_dbl( void *matvec_data, hypre_long_double alpha, void *ilu_vdata, void *x, hypre_long_double beta, void *y );
 
 HYPRE_Int
-hypre_ParILURAPSchurGMRESSolveHost_flt( void *ilu_vdata, void *ilu_vdata2, hypre_ParVector *f, hypre_ParVector *u );
+hypre_ParILURAPSchurGMRESSolveHost_flt( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A, hypre_ParVector *f, hypre_ParVector *u );
 HYPRE_Int
-hypre_ParILURAPSchurGMRESSolveHost_dbl( void *ilu_vdata, void *ilu_vdata2, hypre_ParVector *f, hypre_ParVector *u );
+hypre_ParILURAPSchurGMRESSolveHost_dbl( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A, hypre_ParVector *f, hypre_ParVector *u );
 HYPRE_Int
-hypre_ParILURAPSchurGMRESSolveHost_long_dbl( void *ilu_vdata, void *ilu_vdata2, hypre_ParVector *f, hypre_ParVector *u );
+hypre_ParILURAPSchurGMRESSolveHost_long_dbl( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A, hypre_ParVector *f, hypre_ParVector *u );
 
 HYPRE_Int
 hypre_ParKrylovAxpy_flt( hypre_float alpha, void *x, void *y );
@@ -6815,6 +6815,13 @@ HYPRE_Int
 hypre_ParKrylovMatvecT_dbl( void *matvec_data, hypre_double alpha, void *A, void *x, hypre_double beta, void *y );
 HYPRE_Int
 hypre_ParKrylovMatvecT_long_dbl( void *matvec_data, hypre_long_double alpha, void *A, void *x, hypre_long_double beta, void *y );
+
+HYPRE_Int
+hypre_ParKrylovPrecondCall_flt( hypre_KrylovPtrToPrecond precond, void *vdata, void *A, void *b, void *x );
+HYPRE_Int
+hypre_ParKrylovPrecondCall_dbl( hypre_KrylovPtrToPrecond precond, void *vdata, void *A, void *b, void *x );
+HYPRE_Int
+hypre_ParKrylovPrecondCall_long_dbl( hypre_KrylovPtrToPrecond precond, void *vdata, void *A, void *b, void *x );
 
 HYPRE_Int
 hypre_ParKrylovScaleVector_flt( hypre_float alpha, void *x );

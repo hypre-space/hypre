@@ -36,7 +36,8 @@ hypre_FlexGMRESFunctionsCreate(
    hypre_KrylovPtrToScaleVector        ScaleVector,
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
-   hypre_KrylovPtrToPrecond            Precond
+   hypre_KrylovPtrToPrecond            Precond,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 )
 {
    hypre_FlexGMRESFunctions * fgmres_functions;
@@ -60,6 +61,7 @@ hypre_FlexGMRESFunctionsCreate(
    /* default preconditioner must be set here but can be changed later... */
    fgmres_functions->precond_setup = PrecondSetup;
    fgmres_functions->precond       = Precond;
+   fgmres_functions->precond_call  = PrecondCall;
 
    fgmres_functions->modify_pc     = hypre_FlexGMRESModifyPCDefault;
 
@@ -256,7 +258,7 @@ hypre_FlexGMRESSetup( void *fgmres_vdata,
       (fgmres_data -> matvec_data) = (*(fgmres_functions->MatvecCreate))(A, x);
    }
 
-   precond_setup(precond_data, precond_Mat, b, x);
+   (*(fgmres_functions->precond_call))(precond_setup, precond_data, precond_Mat, b, x);
 
    /*-----------------------------------------------------
     * Allocate space for log info
@@ -584,7 +586,8 @@ hypre_FlexGMRESSolve(void  *fgmres_vdata,
          modify_pc(precond_data, iter, r_norm / den_norm );
 
          /*apply preconditioner and store in pre_vecs */
-         precond(precond_data, precond_Mat, p[i - 1], pre_vecs[i - 1]);
+         (*(fgmres_functions->precond_call))(precond, precond_data, precond_Mat, p[i - 1],
+                                             pre_vecs[i - 1]);
          /*apply operator and store in p */
          (*(fgmres_functions->Matvec))(matvec_data, 1.0, A, pre_vecs[i - 1], 0.0, p[i]);
 

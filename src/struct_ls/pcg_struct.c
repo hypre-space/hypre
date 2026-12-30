@@ -260,6 +260,30 @@ hypre_StructKrylovIdentity( void *vdata,
 }
 
 /*--------------------------------------------------------------------------
+ * Call a preconditioner function stored as a hypre_KrylovPtrToPrecond through its
+ * actual type, HYPRE_PtrToStructSolverFcn.  The identity functions (the default
+ * preconditioner) are defined with the generic type, so they are called as is.
+ *--------------------------------------------------------------------------*/
+
+HYPRE_Int
+hypre_StructKrylovPrecondCall( hypre_KrylovPtrToPrecond  precond,
+                               void                     *vdata,
+                               void                     *A,
+                               void                     *b,
+                               void                     *x )
+{
+   if (precond == hypre_StructKrylovIdentity || precond == hypre_StructKrylovIdentitySetup)
+   {
+      return precond(vdata, A, b, x);
+   }
+
+   return ( (HYPRE_PtrToStructSolverFcn) precond )( (HYPRE_StructSolver) vdata,
+                                                    (HYPRE_StructMatrix) A,
+                                                    (HYPRE_StructVector) b,
+                                                    (HYPRE_StructVector) x );
+}
+
+/*--------------------------------------------------------------------------
  *--------------------------------------------------------------------------*/
 
 HYPRE_Int

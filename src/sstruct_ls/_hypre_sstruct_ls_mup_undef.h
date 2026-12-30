@@ -239,6 +239,7 @@
 #undef hypre_SStructKrylovMatvec
 #undef hypre_SStructKrylovMatvecCreate
 #undef hypre_SStructKrylovMatvecDestroy
+#undef hypre_SStructKrylovPrecondCall
 #undef hypre_SStructKrylovPrintVector
 #undef hypre_SStructKrylovScaleVector
 #undef hypre_SStructSetRandomValues

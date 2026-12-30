@@ -467,7 +467,8 @@ hypre_HybridSolveUsePCG( hypre_HybridData  *hybrid_data )
          hypre_StructKrylovInnerProd, hypre_StructKrylovCopyVector,
          hypre_StructKrylovClearVector,
          hypre_StructKrylovScaleVector, hypre_StructKrylovAxpy,
-         hypre_StructKrylovIdentitySetup, hypre_StructKrylovIdentity );
+         hypre_StructKrylovIdentitySetup, hypre_StructKrylovIdentity,
+         hypre_StructKrylovPrecondCall );
    krylov_solver = hypre_PCGCreate( pcg_functions );
 
    hypre_PCGSetTol(krylov_solver, tol);
@@ -506,7 +507,8 @@ hypre_HybridSolveUseGMRES( hypre_HybridData  *hybrid_data )
          hypre_StructKrylovInnerProdTagged, hypre_StructKrylovCopyVector,
          hypre_StructKrylovClearVector,
          hypre_StructKrylovScaleVector, hypre_StructKrylovAxpy,
-         hypre_StructKrylovIdentitySetup, hypre_StructKrylovIdentity );
+         hypre_StructKrylovIdentitySetup, hypre_StructKrylovIdentity,
+         hypre_StructKrylovPrecondCall );
    krylov_solver = hypre_GMRESCreate( gmres_functions );
 
    hypre_GMRESSetTol(krylov_solver, tol);
@@ -538,7 +540,8 @@ hypre_HybridSolveUseBiCGSTAB( hypre_HybridData  *hybrid_data )
          hypre_StructKrylovClearVector,
          hypre_StructKrylovScaleVector, hypre_StructKrylovAxpy,
          hypre_StructKrylovCommInfo,
-         hypre_StructKrylovIdentitySetup, hypre_StructKrylovIdentity );
+         hypre_StructKrylovIdentitySetup, hypre_StructKrylovIdentity,
+         hypre_StructKrylovPrecondCall );
    krylov_solver = hypre_BiCGSTABCreate( bicgstab_functions );
 
    hypre_BiCGSTABSetTol(krylov_solver, tol);
@@ -754,8 +757,8 @@ hypre_HybridSolve( void               *hybrid_vdata,
          hypre_SMGSetNumPreRelax(krylov_precond, 1);
          hypre_SMGSetNumPostRelax(krylov_precond, 1);
          hypre_SMGSetLogging(krylov_precond, 0);
-         krylov_precond_solve = (HYPRE_Int (*)(void*, void*, void*, void*))hypre_SMGSolve;
-         krylov_precond_setup = (HYPRE_Int (*)(void*, void*, void*, void*))hypre_SMGSetup;
+         krylov_precond_solve = (HYPRE_Int (*)(void*, void*, void*, void*))HYPRE_StructSMGSolve;
+         krylov_precond_setup = (HYPRE_Int (*)(void*, void*, void*, void*))HYPRE_StructSMGSetup;
       }
       else
       {
