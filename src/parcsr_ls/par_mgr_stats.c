@@ -32,23 +32,20 @@ hypre_MGRGetGlobalRelaxName(hypre_ParMGRData  *mgr_data,
       case 1:
          return "Blk-GS";
 
-      case 2:
-         return "GS";
+      case 2: case 7:
+         return "Jacobi";
 
       case 3:
-         return "Forward hGS";
+         return "Sequential GS";
 
       case 4:
-         return "Backward hGS";
+         return "Seq-boundary GS";
 
       case 5:
-         return "Chaotic hGS";
+         return "Forward hGS";
 
       case 6:
-         return "hSGS";
-
-      case 7:
-         return "Jacobi";
+         return "Backward hGS";
 
       case 8:
          return "Euclid ILU";
@@ -61,6 +58,9 @@ hypre_MGRGetGlobalRelaxName(hypre_ParMGRData  *mgr_data,
 
       case 16:
          return hypre_ILUGetName((void*) hypre_ParMGRDataLevelSmootherI(mgr_data, level));
+
+      case 18:
+         return "L1-Jacobi";
 
       case 20:
          return "User AMG";

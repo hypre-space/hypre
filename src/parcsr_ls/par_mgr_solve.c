@@ -947,7 +947,7 @@ hypre_MGRCycle( void              *mgr_vdata,
    HYPRE_Solver           cg_solver = (mgr_data -> coarse_grid_solver);
 
    hypre_IntArray       **CF_marker = (mgr_data -> CF_marker_array);
-   hypre_Vector         **l1_norms_array = (mgr_data -> l1_norms);
+   hypre_Vector         **l1_norms_array = (mgr_data -> level_l1_norms);
    hypre_ParVector       *Vtemp = (mgr_data -> Vtemp);
    hypre_ParVector       *Ztemp = (mgr_data -> Ztemp);
    hypre_ParVector       *Utemp = (mgr_data -> Utemp);
@@ -1135,9 +1135,10 @@ hypre_MGRCycle( void              *mgr_vdata,
             {
                for (i = 0; i < level_smooth_iters[fine_grid]; i ++)
                {
+                  /* Types 2 to 6 are the BoomerAMG relaxation types 0 to 4 */
                   hypre_BoomerAMGRelax(A_array[fine_grid], F_array[fine_grid], NULL,
-                                       level_smooth_type[fine_grid] - 1, 0, fp_one,
-                                       fp_zero, NULL, U_array[fine_grid], Vtemp, NULL);
+                                       level_smooth_type[fine_grid] - 2, 0, fp_one,
+                                       fp_one, NULL, U_array[fine_grid], Vtemp, Ztemp);
                }
             }
             else if (level_smooth_type[fine_grid] == 8)
@@ -1319,6 +1320,9 @@ hypre_MGRCycle( void              *mgr_vdata,
                                 &(U_array[fine_grid]));
          }
 
+         /* The next relaxation must use the coarse grid correction */
+         hypre_ParVectorAllZeros(U_array[fine_grid]) = 0;
+
          hypre_GpuProfilingPopRange();
          HYPRE_ANNOTATE_REGION_END("%s", region_name);
 
@@ -1386,9 +1390,10 @@ hypre_MGRCycle( void              *mgr_vdata,
             {
                for (i = 0; i < level_smooth_iters[fine_grid]; i++)
                {
+                  /* Types 2 to 6 are the BoomerAMG relaxation types 0 to 4 */
                   hypre_BoomerAMGRelax(A_array[fine_grid], F_array[fine_grid], NULL,
-                                       level_smooth_type[fine_grid] - 1, 0, fp_one,
-                                       fp_zero, l1_norms, U_array[fine_grid], Vtemp, NULL);
+                                       level_smooth_type[fine_grid] - 2, 0, fp_one,
+                                       fp_one, NULL, U_array[fine_grid], Vtemp, Ztemp);
                }
             }
             else if (level_smooth_type[fine_grid] == 8)

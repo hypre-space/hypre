@@ -130,7 +130,8 @@ typedef struct
    HYPRE_Int            *P_max_elmts;
    HYPRE_Int             num_iterations;
 
-   hypre_Vector        **l1_norms;
+   hypre_Vector        **l1_norms;       /* for F-relaxation */
+   hypre_Vector        **level_l1_norms; /* for global smoothers */
    HYPRE_Real            final_rel_residual_norm;
    HYPRE_Real            tol;
    HYPRE_Real            relax_weight;

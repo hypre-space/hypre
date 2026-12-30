@@ -239,12 +239,28 @@ hypre_MGRBuildNonGalerkinCoarseOperatorHost(hypre_ParCSRMatrix    *A_FF,
 
    if (Wp != NULL && max_elmts > 0)
    {
-      /* A_Hc = diag(A_CF * Wp) */
-      hypre_ParCSRMatMatDiag(A_CF, Wp, &A_Hc);
+      /* Compute only the diagonal of the correction */
+      if (method == 4)
+      {
+         /* A_Hc = diag(A_CF * (A_FF_inv * A_FC)) */
+         hypre_MGRApproximateInverse(A_FF, &A_FF_inv);
+         minus_Wp = hypre_ParCSRMatMat(A_FF_inv, A_FC);
+         hypre_ParCSRMatMatDiag(A_CF, minus_Wp, &A_Hc);
+         hypre_ParCSRMatrixDestroy(minus_Wp);
+         hypre_ParCSRMatrixDestroy(A_FF_inv);
+         beta = neg_one;
+      }
+      else
+      {
+         /* A_Hc = diag(A_CF * Wp)
+            Note that methods 2 and 3 also use the full A_CF here, since the truncation
+            of A_CF needs an interleaved order of the unknowns */
+         hypre_ParCSRMatMatDiag(A_CF, Wp, &A_Hc);
+         beta = one;
+      }
 
-      /* Coarse grid / Schur complement
-         Note that beta is one since A_Hc has positive sign */
-      hypre_ParCSRMatrixAdd(one, A_CC, one, A_Hc, &A_H);
+      /* Coarse grid / Schur complement */
+      hypre_ParCSRMatrixAdd(one, A_CC, beta, A_Hc, &A_H);
 
       /* Free memory */
       hypre_ParCSRMatrixDestroy(A_Hc);
@@ -321,6 +337,7 @@ hypre_MGRBuildNonGalerkinCoarseOperatorHost(hypre_ParCSRMatrix    *A_FF,
       minus_Wp = hypre_ParCSRMatMat(A_FF_inv, A_FC);
       A_Hc = hypre_ParCSRMatMat(A_CF, minus_Wp);
       hypre_ParCSRMatrixDestroy(minus_Wp);
+      hypre_ParCSRMatrixDestroy(A_FF_inv);
 
       /* Set multiplication factor to A_Hc */
       beta = neg_one;

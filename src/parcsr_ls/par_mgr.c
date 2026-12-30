@@ -118,6 +118,7 @@ hypre_MGRCreate(void)
    (mgr_data -> data_path) = NULL;
 
    (mgr_data -> l1_norms) = NULL;
+   (mgr_data -> level_l1_norms) = NULL;
 
    (mgr_data -> reserved_coarse_size) = 0;
    (mgr_data -> reserved_coarse_indexes) = NULL;
@@ -444,6 +445,20 @@ hypre_MGRCleanupBuildData( void      *mgr_vdata,
       }
       hypre_TFree((mgr_data -> l1_norms), HYPRE_MEMORY_HOST);
       (mgr_data -> l1_norms) = NULL;
+   }
+
+   if ((mgr_data -> level_l1_norms))
+   {
+      for (i = 0; i < num_coarse_levels; i++)
+      {
+         if ((mgr_data -> level_l1_norms)[i])
+         {
+            hypre_SeqVectorDestroy((mgr_data -> level_l1_norms)[i]);
+            (mgr_data -> level_l1_norms)[i] = NULL;
+         }
+      }
+      hypre_TFree((mgr_data -> level_l1_norms), HYPRE_MEMORY_HOST);
+      (mgr_data -> level_l1_norms) = NULL;
    }
 
    if ((mgr_data -> level_diaginv))
@@ -3167,13 +3182,10 @@ hypre_MGRSetNonGalerkinMaxElmts( void      *mgr_vdata,
 {
    hypre_ParMGRData   *mgr_data = (hypre_ParMGRData*) mgr_vdata;
    HYPRE_Int           max_num_coarse_levels = (mgr_data -> max_num_coarse_levels);
-   HYPRE_Int          *nonglk_max_elmts = (mgr_data -> nonglk_max_elmts);
+   HYPRE_Int          *nonglk_max_elmts;
    HYPRE_Int           i;
 
-   if (!nonglk_max_elmts)
-   {
-      nonglk_max_elmts = hypre_CTAlloc(HYPRE_Int, max_num_coarse_levels, HYPRE_MEMORY_HOST);
-   }
+   nonglk_max_elmts = hypre_CTAlloc(HYPRE_Int, max_num_coarse_levels, HYPRE_MEMORY_HOST);
    hypre_TFree(mgr_data -> nonglk_max_elmts, HYPRE_MEMORY_HOST);
 
    for (i = 0; i < max_num_coarse_levels; i++)
@@ -3196,13 +3208,10 @@ hypre_MGRSetLevelNonGalerkinMaxElmts( void      *mgr_vdata,
 {
    hypre_ParMGRData   *mgr_data = (hypre_ParMGRData*) mgr_vdata;
    HYPRE_Int           max_num_coarse_levels = (mgr_data -> max_num_coarse_levels);
-   HYPRE_Int          *nonglk_max_elmts = (mgr_data -> nonglk_max_elmts);
+   HYPRE_Int          *nonglk_max_elmts;
    HYPRE_Int           i;
 
-   if (!nonglk_max_elmts)
-   {
-      nonglk_max_elmts = hypre_CTAlloc(HYPRE_Int, max_num_coarse_levels, HYPRE_MEMORY_HOST);
-   }
+   nonglk_max_elmts = hypre_CTAlloc(HYPRE_Int, max_num_coarse_levels, HYPRE_MEMORY_HOST);
    hypre_TFree(mgr_data -> nonglk_max_elmts, HYPRE_MEMORY_HOST);
 
    for (i = 0; i < max_num_coarse_levels; i++)

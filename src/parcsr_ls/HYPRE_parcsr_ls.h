@@ -4753,6 +4753,16 @@ HYPRE_MGRSetLevelFRelaxType(HYPRE_Solver solver,
  *         - 3: CPR-like approximation with inv(A_FF) approximated by its block diagonal inverse
  *         - 4: inv(A_FF) approximated by sparse approximate inverse
  *         - 5: inv(A_FF) is an empty matrix and coarse level matrix is set to A_CC
+ *
+ * If the interpolation already gives an approximation of inv(A_FF) * A_FC, options 1 to 3
+ * use it in place of their own inverse. On CPUs, this applies to all interpolation types but
+ * classical modified, approximate inverse and modified extended. On GPUs, it applies to
+ * types 13 and 14, and to type 12 with a block size above 1 (see \e HYPRE_MGRSetInterpType).
+ * With block size 1, type 12 is the same as type 2. Injection gives a zero correction on CPUs.
+ *
+ * On CPUs, if options 2 and 3 use the interpolation as described above and
+ * \e HYPRE_MGRSetNonGalerkinMaxElmts has a value above 0 (default), the correction has
+ * the connections to all F-points, as with option 1, and not only to those of the node.
  **/
 HYPRE_Int
 HYPRE_MGRSetCoarseGridMethod(HYPRE_Solver solver,
@@ -5097,11 +5107,12 @@ HYPRE_MGRSetCycleType( HYPRE_Solver solver,
  *
  *    -  0 : block Jacobi (default)
  *    -  1 : block Gauss-Seidel
- *    -  2 : Jacobi
- *    -  3 : Gauss-Seidel, sequential (very slow!)
- *    -  4 : Gauss-Seidel, interior points in parallel, boundary sequential (slow!)
- *    -  5 : hybrid Gauss-Seidel or SOR, forward solve
- *    -  6 : hybrid Gauss-Seidel or SOR, backward solve
+ *    -  2 : Jacobi (CPU only)
+ *    -  3 : Gauss-Seidel, sequential (very slow! CPU only)
+ *    -  4 : Gauss-Seidel, interior points in parallel, boundary sequential (slow! CPU only)
+ *    -  5 : hybrid Gauss-Seidel, forward solve
+ *    -  6 : hybrid Gauss-Seidel, backward solve
+ *    -  7 : Jacobi (uses Matvec)
  *    -  8 : Euclid (ILU)
  *    - 16 : HYPRE_ILU
  *    - 18 : L1-Jacobi
@@ -5119,7 +5130,7 @@ HYPRE_MGRSetGlobalSmoothType( HYPRE_Solver solver,
  * by the \e smooth_type array, which should have a size equal to \e max_num_coarse_levels.
  *
  * @note This function does not take ownership of the \e smooth_type array.
- * @note If \e smooth_type is a NULL pointer, a default global smoother (Jacobi) is used for all levels.
+ * @note If \e smooth_type is a NULL pointer, a default global smoother (block Jacobi) is used for all levels.
  * @note This call is optional. It is intended for advanced users who need specific control over the
  *       smoothing process at different levels of the solver. If not called, the solver will proceed
  *       with default smoothing parameters.

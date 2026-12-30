@@ -45,6 +45,7 @@ hypre_MGRSetup( void               *mgr_vdata,
    HYPRE_BigInt         coarse_pnts_global[2]; // TODO: Change to row_starts_cpts
    HYPRE_BigInt         row_starts_fpts[2];
    hypre_Vector       **l1_norms = NULL;
+   hypre_Vector       **level_l1_norms = NULL;
    HYPRE_Real          *l1_norms_data;
 
    hypre_ParVector     *Ztemp;
@@ -416,6 +417,7 @@ hypre_MGRSetup( void               *mgr_vdata,
    RT_array = (mgr_data -> RT_array);
    CF_marker_array = (mgr_data -> CF_marker_array);
    l1_norms = (mgr_data -> l1_norms);
+   level_l1_norms = (mgr_data -> level_l1_norms);
    F_array = (mgr_data -> F_array);
    U_array = (mgr_data -> U_array);
    residual = (mgr_data -> residual);
@@ -508,6 +510,10 @@ hypre_MGRSetup( void               *mgr_vdata,
    if (l1_norms == NULL)
    {
       l1_norms = hypre_CTAlloc(hypre_Vector*, max_num_coarse_levels, HYPRE_MEMORY_HOST);
+   }
+   if (level_l1_norms == NULL)
+   {
+      level_l1_norms = hypre_CTAlloc(hypre_Vector*, max_num_coarse_levels, HYPRE_MEMORY_HOST);
    }
    if (P_max_elmts == NULL)
    {
@@ -621,6 +627,7 @@ hypre_MGRSetup( void               *mgr_vdata,
    (mgr_data -> RT_array)        = RT_array;
    (mgr_data -> CF_marker_array) = CF_marker_array;
    (mgr_data -> l1_norms)        = l1_norms;
+   (mgr_data -> level_l1_norms)  = level_l1_norms;
    (mgr_data -> P_max_elmts)     = P_max_elmts;
 #if defined(HYPRE_USING_GPU)
    (mgr_data -> P_FF_array)      = P_FF_array;
@@ -875,9 +882,9 @@ hypre_MGRSetup( void               *mgr_vdata,
                                                0, 0, NULL, &l1_norms_data);
             if (l1_norms_data)
             {
-               l1_norms[lev] = hypre_SeqVectorCreate(nloc);
-               hypre_VectorData(l1_norms[lev]) = l1_norms_data;
-               hypre_VectorMemoryLocation(l1_norms[lev]) = memory_location;
+               level_l1_norms[lev] = hypre_SeqVectorCreate(nloc);
+               hypre_VectorData(level_l1_norms[lev]) = l1_norms_data;
+               hypre_VectorMemoryLocation(level_l1_norms[lev]) = memory_location;
 
                if (print_level)
                {
@@ -1507,8 +1514,7 @@ hypre_MGRSetup( void               *mgr_vdata,
    hypre_GpuProfilingPopRange();
    HYPRE_ANNOTATE_REGION_END("%s", region_name);
 
-   /* Allocate l1_norms when necessary
-      TODO (VPM): move this block closer to global smoother setup */
+   /* Compute l1_norms for F-relaxation when necessary */
    for (j = 0; j < num_c_levels; j++)
    {
       if (!l1_norms[j])
