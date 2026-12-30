@@ -6770,6 +6770,7 @@ hypre_ParCSRMatrixBlockColSumHost( hypre_ParCSRMatrix     *A,
    HYPRE_Int              *A_diag_i          = hypre_CSRMatrixI(A_diag);
    HYPRE_Int              *A_diag_j          = hypre_CSRMatrixJ(A_diag);
    HYPRE_Int               num_rows_diag_A   = hypre_CSRMatrixNumRows(A_diag);
+   HYPRE_Int               num_cols_diag_A   = hypre_CSRMatrixNumCols(A_diag);
 
    /* A_offd */
    hypre_CSRMatrix        *A_offd            = hypre_ParCSRMatrixOffd(A);
@@ -6794,52 +6795,37 @@ hypre_ParCSRMatrixBlockColSumHost( hypre_ParCSRMatrix     *A,
    HYPRE_Int               num_sends         = hypre_ParCSRCommPkgNumSends(comm_pkg);
    HYPRE_Int              *send_map_elmts;
    HYPRE_Int              *send_map_starts;
-#if defined(HYPRE_USING_PERSISTENT_COMM)
-   hypre_ParCSRPersistentCommHandle *comm_handle;
-#else
-   hypre_ParCSRCommHandle           *comm_handle;
-#endif
+   hypre_ParCSRCommHandle *comm_handle;
 
-   /* Update commpkg offsets */
+   /* Update commpkg offsets. Each column has one sum for each row of its block:
+      send_map_elmts = local column + (row in the block) * num_cols_diag_A */
    hypre_ParCSRCommPkgUpdateVecStarts(comm_pkg, 1, 0, 1);
+   hypre_ParCSRCommPkgUpdateVecStarts(comm_pkg, num_rows_block_B, num_cols_diag_A, 1);
    send_map_elmts  = hypre_ParCSRCommPkgSendMapElmts(comm_pkg);
    send_map_starts = hypre_ParCSRCommPkgSendMapStarts(comm_pkg);
 
    /* Allocate the recv and send buffers  */
-#if defined(HYPRE_USING_PERSISTENT_COMM)
-   comm_handle = hypre_ParCSRCommPkgGetPersistentCommHandle(HYPRE_COMM_PKG_JOB_COMPLEX, comm_pkg);
-   recv_data = (HYPRE_Complex *) hypre_ParCSRCommHandleRecvDataBuffer(comm_handle);
-   send_data = (HYPRE_Complex *) hypre_ParCSRCommHandleSendDataBuffer(comm_handle);
-   send_data = hypre_Memset((void *) send_data, 0,
-                            (size_t) (num_cols_offd_A) * sizeof(HYPRE_Complex),
-                            memory_location);
-#else
-   send_data = hypre_CTAlloc(HYPRE_Complex, num_cols_offd_A, memory_location);
+   send_data = hypre_CTAlloc(HYPRE_Complex, num_cols_offd_A * num_rows_block_B, memory_location);
    recv_data = hypre_TAlloc(HYPRE_Complex, send_map_starts[num_sends], memory_location);
-#endif
 
    /* Pack send data */
    if (A_offd_i[num_rows_offd_A] - A_offd_i[0] > 0)
    {
       for (i = 0; i < num_rows_offd_A; i++)
       {
+         ir = i % num_rows_block_B;
          for (j = A_offd_i[i]; j < A_offd_i[i + 1]; j++)
          {
             col = A_offd_j[j];
-            send_data[col] += A_offd_data[j];
+            send_data[col * num_rows_block_B + ir] += A_offd_data[j];
          }
       }
    }
 
    /* Non-blocking communication starts */
-#if defined(HYPRE_USING_PERSISTENT_COMM)
-   hypre_ParCSRPersistentCommHandleStart(comm_handle, memory_location, send_data);
-
-#else
    comm_handle = hypre_ParCSRCommHandleCreate_v2(2, comm_pkg,
                                                  memory_location, send_data,
                                                  memory_location, recv_data);
-#endif
 
    /* Overlapped local computation. */
    for (i = 0; i < num_rows_diag_A; i++)
@@ -6861,18 +6847,14 @@ hypre_ParCSRMatrixBlockColSumHost( hypre_ParCSRMatrix     *A,
    }
 
    /* Non-blocking communication ends */
-#if defined(HYPRE_USING_PERSISTENT_COMM)
-   hypre_ParCSRPersistentCommHandleWait(comm_handle, memory_location, recv_data);
-#else
    hypre_ParCSRCommHandleDestroy(comm_handle);
-#endif
 
    /* Unpack recv data */
    for (i = send_map_starts[0]; i < send_map_starts[num_sends]; i++)
    {
-      col = send_map_elmts[i];
+      col = send_map_elmts[i] % num_cols_diag_A;
       ib  = col / num_cols_block_B;
-      ir  = col % num_rows_block_B;
+      ir  = send_map_elmts[i] / num_cols_diag_A;
       jr  = col % num_cols_block_B;
 
       hypre_assert(hypre_DenseBlockMatrixNumNonzerosBlock(B) * ib +
@@ -6883,11 +6865,12 @@ hypre_ParCSRMatrixBlockColSumHost( hypre_ParCSRMatrix     *A,
       hypre_DenseBlockMatrixDataBIJ(B, ib, ir, jr) += recv_data[i];
    }
 
+   /* Restore commpkg offsets */
+   hypre_ParCSRCommPkgUpdateVecStarts(comm_pkg, 1, 0, 1);
+
    /* Free memory */
-#if !defined(HYPRE_USING_PERSISTENT_COMM)
    hypre_TFree(send_data, memory_location);
    hypre_TFree(recv_data, memory_location);
-#endif
 
    return hypre_error_flag;
 }

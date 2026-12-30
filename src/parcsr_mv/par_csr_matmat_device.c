@@ -12,7 +12,48 @@
 #if defined(HYPRE_USING_GPU)
 
 /*--------------------------------------------------------------------------
+ * hypre_ParCSRMatMatDiagFindCol
+ *
+ * Binary search for col in the entries [begin, end) of j, which are sorted by
+ * column. If col_map is given, columns are compared by their global indices.
+ * Returns the position of the entry or -1 if there is none.
+ *--------------------------------------------------------------------------*/
+
+static __device__ __forceinline__
+HYPRE_Int
+hypre_ParCSRMatMatDiagFindCol(HYPRE_BigInt   col,
+                              HYPRE_Int      begin,
+                              HYPRE_Int      end,
+                              HYPRE_Int     *j,
+                              HYPRE_BigInt  *col_map)
+{
+   while (begin < end)
+   {
+      const HYPRE_Int    mid     = begin + (end - begin) / 2;
+      const HYPRE_BigInt col_mid = col_map ? col_map[j[mid]] : (HYPRE_BigInt) j[mid];
+
+      if (col_mid == col)
+      {
+         return mid;
+      }
+      else if (col_mid < col)
+      {
+         begin = mid + 1;
+      }
+      else
+      {
+         end = mid;
+      }
+   }
+
+   return -1;
+}
+
+/*--------------------------------------------------------------------------
  * hypre_GPUKernelParCSRMatMatDiag
+ *
+ * The rows of BT must be sorted by column (hypre_ParCSRMatrixTranspose does it).
+ * The rows of A can have any order.
  *--------------------------------------------------------------------------*/
 
 __global__ void
@@ -34,53 +75,33 @@ hypre_GPUKernelParCSRMatMatDiag(hypre_DeviceItem &item,
                                 HYPRE_BigInt     *BT_col_map_offd,
                                 HYPRE_Complex    *C_diag_data)
 {
-   const HYPRE_Int row = hypre_gpu_get_thread_id<1>(item);
+   const HYPRE_Int row = hypre_gpu_get_grid_thread_id<1, 1>(item);
 
    if (row < num_rows)
    {
       HYPRE_Complex sum = 0.0;
 
       /* Process diagonal part of A */
-      HYPRE_Int kA = A_diag_i[row];
-      HYPRE_Int kB = BT_diag_i[row];
-      while (kA < A_diag_i[row + 1] && kB < BT_diag_i[row + 1])
+      for (HYPRE_Int kA = A_diag_i[row]; kA < A_diag_i[row + 1]; kA++)
       {
-         if (A_diag_j[kA] < BT_diag_j[kB])
-         {
-            kA++;
-         }
-         else if (A_diag_j[kA] > BT_diag_j[kB])
-         {
-            kB++;
-         }
-         else
+         const HYPRE_Int kB = hypre_ParCSRMatMatDiagFindCol(A_diag_j[kA],
+                                                            BT_diag_i[row], BT_diag_i[row + 1],
+                                                            BT_diag_j, NULL);
+         if (kB >= 0)
          {
             sum += A_diag_data[kA] * BT_diag_data[kB];
-            kA++;
-            kB++;
          }
       }
 
       /* Process off-diagonal part of A */
-      kA = A_offd_i[row];
-      kB = BT_offd_i[row];
-      while (kA < A_offd_i[row + 1] && kB < BT_offd_i[row + 1])
+      for (HYPRE_Int kA = A_offd_i[row]; kA < A_offd_i[row + 1]; kA++)
       {
-         HYPRE_BigInt col_A = A_col_map_offd[A_offd_j[kA]];
-         HYPRE_BigInt col_B = BT_col_map_offd[BT_offd_j[kB]];
-         if (col_A < col_B)
-         {
-            kA++;
-         }
-         else if (col_A > col_B)
-         {
-            kB++;
-         }
-         else
+         const HYPRE_Int kB = hypre_ParCSRMatMatDiagFindCol(A_col_map_offd[A_offd_j[kA]],
+                                                            BT_offd_i[row], BT_offd_i[row + 1],
+                                                            BT_offd_j, BT_col_map_offd);
+         if (kB >= 0)
          {
             sum += A_offd_data[kA] * BT_offd_data[kB];
-            kA++;
-            kB++;
          }
       }
 

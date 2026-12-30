@@ -2465,6 +2465,7 @@ hypre_MGRColLumpedRestrict(HYPRE_Int            colsum_type,
    HYPRE_BigInt             global_num_fine   = hypre_ParCSRMatrixGlobalNumCols(A_CF);
 
    hypre_ParVector         *tmp_FF     = NULL;
+   hypre_ParVector         *tmp_CF     = NULL;
    hypre_ParVector         *b_FF       = NULL;
    hypre_ParVector         *b_CF       = NULL;
    hypre_ParVector         *r_CF       = NULL;
@@ -2495,7 +2496,7 @@ hypre_MGRColLumpedRestrict(HYPRE_Int            colsum_type,
     * 1) b_FF = approx(A_FF)
     *-------------------------------------------------------*/
 
-   if (colsum_type == 0 || global_num_fine == global_num_coarse)
+   if (global_num_fine == global_num_coarse)
    {
       /* Compute column sum */
       hypre_ParCSRMatrixColSum(A_FF, &b_FF);
@@ -2527,10 +2528,24 @@ hypre_MGRColLumpedRestrict(HYPRE_Int            colsum_type,
     * 2) b_CF = approx(A_CF)
     *-------------------------------------------------------*/
 
-   if (colsum_type == 0 || global_num_fine == global_num_coarse)
+   if (global_num_fine == global_num_coarse)
    {
       /* Compute column sum */
       hypre_ParCSRMatrixColSum(A_CF, &b_CF);
+   }
+   else if (global_num_fine < global_num_coarse && colsum_type == 0)
+   {
+      /* Compute column sum and scatter it to the first coarse row of each block */
+      hypre_ParCSRMatrixColSum(A_CF, &tmp_CF);
+      b_CF = hypre_ParVectorCreate(hypre_ParCSRMatrixComm(A_CF),
+                                   hypre_ParCSRMatrixGlobalNumRows(A_CF),
+                                   hypre_ParCSRMatrixRowStarts(A_CF));
+      hypre_ParVectorInitialize_v2(b_CF, hypre_ParCSRMatrixMemoryLocation(A_CF));
+      hypre_ParVectorStridedCopy(b_CF,
+                                 1, block_dim,
+                                 hypre_ParVectorLocalSize(tmp_CF),
+                                 hypre_ParVectorLocalData(tmp_CF));
+      hypre_ParVectorDestroy(tmp_CF);
    }
    else if (global_num_fine < global_num_coarse)
    {
