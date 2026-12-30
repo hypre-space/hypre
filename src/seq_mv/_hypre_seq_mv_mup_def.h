@@ -79,6 +79,7 @@
 #define hypre_CSRMatrixGetLoadBalancedPartitionBegin HYPRE_FIXEDPRECISION_FUNC ( hypre_CSRMatrixGetLoadBalancedPartitionBegin )
 #define hypre_CSRMatrixGetLoadBalancedPartitionEnd HYPRE_FIXEDPRECISION_FUNC ( hypre_CSRMatrixGetLoadBalancedPartitionEnd )
 #define hypre_CSRMatrixInitialize HYPRE_FIXEDPRECISION_FUNC ( hypre_CSRMatrixInitialize )
+#define hypre_CSRMatrixInvalidateTriSolveCache HYPRE_FIXEDPRECISION_FUNC ( hypre_CSRMatrixInvalidateTriSolveCache )
 #define hypre_CSRMatrixJtoBigJ HYPRE_FIXEDPRECISION_FUNC ( hypre_CSRMatrixJtoBigJ )
 #define hypre_CSRMatrixMatvec HYPRE_FIXEDPRECISION_FUNC ( hypre_CSRMatrixMatvec )
 #define hypre_CSRMatrixMatvecOutOfPlace HYPRE_FIXEDPRECISION_FUNC ( hypre_CSRMatrixMatvecOutOfPlace )

@@ -174,6 +174,13 @@ HYPRE_Int
 hypre_CSRMatrixInitialize_long_dbl( hypre_CSRMatrix *matrix );
 
 HYPRE_Int
+hypre_CSRMatrixInvalidateTriSolveCache_flt( hypre_CSRMatrix *matrix );
+HYPRE_Int
+hypre_CSRMatrixInvalidateTriSolveCache_dbl( hypre_CSRMatrix *matrix );
+HYPRE_Int
+hypre_CSRMatrixInvalidateTriSolveCache_long_dbl( hypre_CSRMatrix *matrix );
+
+HYPRE_Int
 hypre_CSRMatrixJtoBigJ_flt( hypre_CSRMatrix *matrix );
 HYPRE_Int
 hypre_CSRMatrixJtoBigJ_dbl( hypre_CSRMatrix *matrix );

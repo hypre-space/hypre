@@ -569,6 +569,11 @@ hypre_IJMatrixGetValuesParCSR( hypre_IJMatrix *matrix,
       col_map_offd = hypre_ParCSRMatrixColMapOffd(par_matrix);
    }
 
+   if (zero_out)
+   {
+      hypre_CSRMatrixInvalidateTriSolveCache(diag);
+   }
+
    if (nrows < 0)
    {
       nrows = -nrows;
@@ -1155,6 +1160,8 @@ hypre_IJMatrixSetConstantValuesParCSRHost( hypre_IJMatrix *matrix,
    HYPRE_Int           nnz_diag   = hypre_CSRMatrixNumNonzeros(diag);
    HYPRE_Int           nnz_offd   = hypre_CSRMatrixNumNonzeros(offd);
    HYPRE_Int           ii;
+
+   hypre_CSRMatrixInvalidateTriSolveCache(diag);
 
 #ifdef HYPRE_USING_OPENMP
    #pragma omp parallel for private(ii) HYPRE_SMP_SCHEDULE
@@ -2691,6 +2698,9 @@ hypre_IJMatrixAssembleParCSR(hypre_IJMatrix *matrix)
    HYPRE_ANNOTATE_FUNC_BEGIN;
 
    max_num_threads = hypre_NumThreads();
+
+   /* Values may have been set or added in place since the last assembly */
+   hypre_CSRMatrixInvalidateTriSolveCache(diag);
 
    /* first find out if anyone has an aux_matrix, and create one if you don't
     * have one, but other procs do */

@@ -998,6 +998,11 @@ hypre_IJMatrixAssembleParCSRDevice(hypre_IJMatrix *matrix)
          hypre_CSRMatrixDestroy(hypre_ParCSRMatrixDiag(par_matrix));
          hypre_ParCSRMatrixDiag(par_matrix) = diag;
       }
+      else if (offd_nnz_new > 0)
+      {
+         /* Cached diagonal may include L1 norms from the offd block */
+         hypre_CSRMatrixInvalidateTriSolveCache(hypre_ParCSRMatrixDiag(par_matrix));
+      }
 
       if (offd_nnz_new > 0)
       {
@@ -1089,6 +1094,8 @@ hypre_IJMatrixSetConstantValuesParCSRDevice( hypre_IJMatrix *matrix,
    HYPRE_Complex      *offd_data  = hypre_CSRMatrixData(offd);
    HYPRE_Int           nnz_diag   = hypre_CSRMatrixNumNonzeros(diag);
    HYPRE_Int           nnz_offd   = hypre_CSRMatrixNumNonzeros(offd);
+
+   hypre_CSRMatrixInvalidateTriSolveCache(diag);
 
    hypre_ComplexFillnDevice( diag_data, nnz_diag, value );
    hypre_ComplexFillnDevice( offd_data, nnz_offd, value );
@@ -1241,6 +1248,11 @@ hypre_IJMatrixGetValuesParCSRDevice( hypre_IJMatrix *matrix,
    HYPRE_Int           num_get_rows;
 
    hypre_GpuProfilingPushRange("IJMatrixGetValuesParCSR");
+
+   if (zero_out)
+   {
+      hypre_CSRMatrixInvalidateTriSolveCache(diag);
+   }
 
    if (nrows > 0)
    {

@@ -405,6 +405,7 @@ main( hypre_int argc,
    HYPRE_Int    print_system_csr = 0;
    HYPRE_Int    rel_change = 0;
    HYPRE_Int    second_time = 0;
+   HYPRE_Real   second_time_scale = 1.0;
    HYPRE_Int    benchmark = 0;
 
    /* begin lobpcg */
@@ -1951,6 +1952,11 @@ main( hypre_int argc,
       {
          arg_index++;
          second_time = atoi(argv[arg_index++]);
+      }
+      else if ( strcmp(argv[arg_index], "-second_time_scale") == 0 )
+      {
+         arg_index++;
+         second_time_scale = (HYPRE_Real)atof(argv[arg_index++]);
       }
       else if ( strcmp(argv[arg_index], "-benchmark") == 0 )
       {
@@ -5302,6 +5308,13 @@ main( hypre_int argc,
          hypre_ResetDeviceRandGenerator(1234ULL, 0ULL);
 #endif
          hypre_ParVectorCopy(x0_save, x);
+
+         /* scale the linear system in place */
+         if (second_time_scale != 1.0)
+         {
+            hypre_ParCSRMatrixScale(parcsr_A, second_time_scale);
+            HYPRE_ParVectorScale(second_time_scale, b);
+         }
 
 #if defined(HYPRE_USING_CUDA)
          cudaProfilerStart();

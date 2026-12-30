@@ -76,6 +76,7 @@
 #undef hypre_CSRMatrixGetLoadBalancedPartitionBegin
 #undef hypre_CSRMatrixGetLoadBalancedPartitionEnd
 #undef hypre_CSRMatrixInitialize
+#undef hypre_CSRMatrixInvalidateTriSolveCache
 #undef hypre_CSRMatrixJtoBigJ
 #undef hypre_CSRMatrixMatvec
 #undef hypre_CSRMatrixMatvecOutOfPlace
