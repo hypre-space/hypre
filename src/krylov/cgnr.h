@@ -63,6 +63,7 @@ typedef struct
    hypre_KrylovPtrToPrecondSetup       precond_setup;
    hypre_KrylovPtrToPrecond            precond;
    hypre_KrylovPtrToPrecondT           precondT;
+   hypre_KrylovPtrToPrecondCall        precond_call;
 
 } hypre_CGNRFunctions;
 
@@ -134,7 +135,8 @@ hypre_CGNRFunctionsCreate(
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
    hypre_KrylovPtrToPrecond            Precond,
-   hypre_KrylovPtrToPrecondT           PrecondT
+   hypre_KrylovPtrToPrecondT           PrecondT,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 );
 
 /**

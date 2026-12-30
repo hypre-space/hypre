@@ -35,7 +35,8 @@ hypre_LGMRESFunctionsCreate(
    hypre_KrylovPtrToScaleVector        ScaleVector,
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
-   hypre_KrylovPtrToPrecond            Precond
+   hypre_KrylovPtrToPrecond            Precond,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 )
 {
    hypre_LGMRESFunctions * lgmres_functions;
@@ -59,6 +60,7 @@ hypre_LGMRESFunctionsCreate(
    /* default preconditioner must be set here but can be changed later... */
    lgmres_functions->precond_setup = PrecondSetup;
    lgmres_functions->precond       = Precond;
+   lgmres_functions->precond_call  = PrecondCall;
 
    return lgmres_functions;
 }
@@ -277,7 +279,7 @@ hypre_LGMRESSetup( void *lgmres_vdata,
       (lgmres_data -> matvec_data) = (*(lgmres_functions->MatvecCreate))(A, x);
    }
 
-   precond_setup(precond_data, A, b, x);
+   (*(lgmres_functions->precond_call))(precond_setup, precond_data, A, b, x);
 
    /*-----------------------------------------------------
     * Allocate space for log info
@@ -607,7 +609,7 @@ hypre_LGMRESSolve(void  *lgmres_vdata,
          if ( i <= it_arnoldi)
          {
             /* Arnoldi */
-            precond(precond_data, A, p[i - 1], r);
+            (*(lgmres_functions->precond_call))(precond, precond_data, A, p[i - 1], r);
             (*(lgmres_functions->Matvec))(matvec_data, 1.0, A, r, 0.0, p[i]);
          }
          else
@@ -778,7 +780,7 @@ hypre_LGMRESSolve(void  *lgmres_vdata,
 
       (*(lgmres_functions->ClearVector))(r);
       /* find correction (in r) (un-wind precond.)*/
-      precond(precond_data, A, w, r);
+      (*(lgmres_functions->precond_call))(precond, precond_data, A, w, r);
 
       /* update current solution x (in x) */
       (*(lgmres_functions->Axpy))(1.0, r, x);

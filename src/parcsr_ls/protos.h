@@ -1334,6 +1334,8 @@ HYPRE_Int hypre_ParKrylovAxpy ( HYPRE_Complex alpha, void *x, void *y );
 HYPRE_Int hypre_ParKrylovCommInfo ( void *A, HYPRE_Int *my_id, HYPRE_Int *num_procs );
 HYPRE_Int hypre_ParKrylovIdentitySetup ( void *vdata, void *A, void *b, void *x );
 HYPRE_Int hypre_ParKrylovIdentity ( void *vdata, void *A, void *b, void *x );
+HYPRE_Int hypre_ParKrylovPrecondCall ( hypre_KrylovPtrToPrecond precond, void *vdata, void *A,
+                                       void *b, void *x );
 
 /* schwarz.c */
 HYPRE_Int hypre_AMGNodalSchwarzSmoother ( hypre_CSRMatrix *A, HYPRE_Int num_functions,
@@ -1796,11 +1798,11 @@ HYPRE_Int hypre_ILULocalRCMQsort( HYPRE_Int *perm, HYPRE_Int start, HYPRE_Int en
 HYPRE_Int hypre_ILULocalRCMReverse( HYPRE_Int *perm, HYPRE_Int start, HYPRE_Int end );
 
 #if defined(HYPRE_USING_GPU)
-HYPRE_Int hypre_ParILUSchurGMRESDummySolveDevice( void *ilu_vdata, void *ilu_vdata2,
+HYPRE_Int hypre_ParILUSchurGMRESDummySolveDevice( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A,
                                                   hypre_ParVector *f, hypre_ParVector *u );
 HYPRE_Int hypre_ParILUSchurGMRESCommInfoDevice( void *ilu_vdata, HYPRE_Int *my_id,
                                                 HYPRE_Int *num_procs );
-HYPRE_Int hypre_ParILURAPSchurGMRESSolveDevice( void *ilu_vdata, void *ilu_vdata2,
+HYPRE_Int hypre_ParILURAPSchurGMRESSolveDevice( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A,
                                                 hypre_ParVector *par_f, hypre_ParVector *par_u );
 HYPRE_Int hypre_ParILURAPSchurGMRESMatvecDevice( void *matvec_data, HYPRE_Complex alpha,
                                                  void *ilu_vdata, void *x,
@@ -1808,7 +1810,7 @@ HYPRE_Int hypre_ParILURAPSchurGMRESMatvecDevice( void *matvec_data, HYPRE_Comple
 #endif
 HYPRE_Int hypre_ParILURAPSchurGMRESCommInfoHost( void *ilu_vdata, HYPRE_Int *my_id,
                                                  HYPRE_Int *num_procs );
-HYPRE_Int hypre_ParILURAPSchurGMRESSolveHost( void *ilu_vdata, void *ilu_vdata2,
+HYPRE_Int hypre_ParILURAPSchurGMRESSolveHost( HYPRE_Solver ilu_vdata, HYPRE_ParCSRMatrix A,
                                               hypre_ParVector *f, hypre_ParVector *u );
 HYPRE_Int hypre_ParILURAPSchurGMRESMatvecHost( void *matvec_data, HYPRE_Complex alpha,
                                                void *ilu_vdata, void *x,

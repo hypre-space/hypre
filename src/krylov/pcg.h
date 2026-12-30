@@ -63,6 +63,7 @@ typedef struct
    hypre_KrylovPtrToAxpy               Axpy;
    hypre_KrylovPtrToPrecond            precond;
    hypre_KrylovPtrToPrecondSetup       precond_setup;
+   hypre_KrylovPtrToPrecondCall        precond_call;
 
 } hypre_PCGFunctions;
 
@@ -184,7 +185,8 @@ hypre_PCGFunctionsCreate(
    hypre_KrylovPtrToScaleVector        ScaleVector,
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
-   hypre_KrylovPtrToPrecond            Precond
+   hypre_KrylovPtrToPrecond            Precond,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 );
 
 /**

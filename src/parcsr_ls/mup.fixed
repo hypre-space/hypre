@@ -1021,6 +1021,7 @@ hypre_ParKrylovMatvec
 hypre_ParKrylovMatvecCreate
 hypre_ParKrylovMatvecDestroy
 hypre_ParKrylovMatvecT
+hypre_ParKrylovPrecondCall
 hypre_ParKrylovScaleVector
 hypre_ParMPSchwarzSolve
 hypre_ParPrintVector

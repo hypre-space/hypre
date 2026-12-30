@@ -11,6 +11,8 @@ HYPRE_Int hypre_SStructSetRandomValues ( void *v, HYPRE_Int seed );
 /* krylov.c */
 HYPRE_Int hypre_SStructKrylovIdentitySetup ( void *vdata, void *A, void *b, void *x );
 HYPRE_Int hypre_SStructKrylovIdentity ( void *vdata, void *A, void *b, void *x );
+HYPRE_Int hypre_SStructKrylovPrecondCall ( hypre_KrylovPtrToPrecond precond, void *vdata, void *A,
+                                           void *b, void *x );
 
 /* krylov_sstruct.c */
 void *hypre_SStructKrylovCAlloc ( size_t count, size_t elt_size, HYPRE_MemoryLocation location );

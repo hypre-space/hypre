@@ -1756,6 +1756,7 @@
 #define hypre_ParKrylovMatvecCreate HYPRE_FIXEDPRECISION_FUNC ( hypre_ParKrylovMatvecCreate )
 #define hypre_ParKrylovMatvecDestroy HYPRE_FIXEDPRECISION_FUNC ( hypre_ParKrylovMatvecDestroy )
 #define hypre_ParKrylovMatvecT HYPRE_FIXEDPRECISION_FUNC ( hypre_ParKrylovMatvecT )
+#define hypre_ParKrylovPrecondCall HYPRE_FIXEDPRECISION_FUNC ( hypre_ParKrylovPrecondCall )
 #define hypre_ParKrylovScaleVector HYPRE_FIXEDPRECISION_FUNC ( hypre_ParKrylovScaleVector )
 #define hypre_ParMPSchwarzSolve HYPRE_FIXEDPRECISION_FUNC ( hypre_ParMPSchwarzSolve )
 #define hypre_ParPrintVector HYPRE_FIXEDPRECISION_FUNC ( hypre_ParPrintVector )

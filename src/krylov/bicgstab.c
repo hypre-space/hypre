@@ -32,7 +32,8 @@ hypre_BiCGSTABFunctionsCreate(
    hypre_KrylovPtrToAxpy          Axpy,
    hypre_KrylovPtrToCommInfo      CommInfo,
    hypre_KrylovPtrToPrecondSetup  PrecondSetup,
-   hypre_KrylovPtrToPrecond       Precond
+   hypre_KrylovPtrToPrecond       Precond,
+   hypre_KrylovPtrToPrecondCall   PrecondCall
 )
 {
    hypre_BiCGSTABFunctions * bicgstab_functions;
@@ -52,6 +53,7 @@ hypre_BiCGSTABFunctionsCreate(
    bicgstab_functions->CommInfo = CommInfo;
    bicgstab_functions->precond_setup = PrecondSetup;
    bicgstab_functions->precond = Precond;
+   bicgstab_functions->precond_call = PrecondCall;
 
    return bicgstab_functions;
 }
@@ -207,7 +209,7 @@ hypre_BiCGSTABSetup( void *bicgstab_vdata,
       (bicgstab_data -> matvec_data) =
          (*(bicgstab_functions->MatvecCreate))(A, x);
 
-   precond_setup(precond_data, precond_Mat, b, x);
+   (*(bicgstab_functions->precond_call))(precond_setup, precond_data, precond_Mat, b, x);
 
    /*-----------------------------------------------------
     * Allocate space for log info
@@ -479,7 +481,7 @@ hypre_BiCGSTABSolve(void  *bicgstab_vdata,
       iter++;
 
       (*(bicgstab_functions->ClearVector))(v);
-      precond(precond_data, precond_Mat, p, v);
+      (*(bicgstab_functions->precond_call))(precond, precond_data, precond_Mat, p, v);
       (*(bicgstab_functions->Matvec))(matvec_data, 1.0, A, v, 0.0, q);
       temp = (*(bicgstab_functions->InnerProd))(r0, q);
       if (hypre_abs(temp) >= epsmac)
@@ -496,7 +498,7 @@ hypre_BiCGSTABSolve(void  *bicgstab_vdata,
       (*(bicgstab_functions->Axpy))(alpha, v, x);
       (*(bicgstab_functions->Axpy))(-alpha, q, r);
       (*(bicgstab_functions->ClearVector))(v);
-      precond(precond_data, precond_Mat, r, v);
+      (*(bicgstab_functions->precond_call))(precond, precond_data, precond_Mat, r, v);
       (*(bicgstab_functions->Matvec))(matvec_data, 1.0, A, v, 0.0, s);
       /* Handle case when gamma = 0.0/0.0 as 0.0 and not NAN */
       gamma_numer = (*(bicgstab_functions->InnerProd))(r, s);

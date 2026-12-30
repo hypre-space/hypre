@@ -61,6 +61,7 @@ typedef struct
    hypre_KrylovPtrToCommInfo           CommInfo;
    hypre_KrylovPtrToPrecond            precond;
    hypre_KrylovPtrToPrecondSetup       precond_setup;
+   hypre_KrylovPtrToPrecondCall        precond_call;
 
 } hypre_BiCGSTABFunctions;
 
@@ -142,7 +143,8 @@ hypre_BiCGSTABFunctionsCreate(
    hypre_KrylovPtrToAxpy          Axpy,
    hypre_KrylovPtrToCommInfo      CommInfo,
    hypre_KrylovPtrToPrecondSetup  PrecondSetup,
-   hypre_KrylovPtrToPrecond       Precond
+   hypre_KrylovPtrToPrecond       Precond,
+   hypre_KrylovPtrToPrecondCall   PrecondCall
 );
 
 /**

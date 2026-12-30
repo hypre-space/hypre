@@ -70,6 +70,17 @@ typedef HYPRE_Int  (*hypre_KrylovPtrToMassAxpy)          (HYPRE_Complex *alpha, 
 typedef HYPRE_Int  (*hypre_KrylovPtrToModifyPC)          (void *precond_data, HYPRE_Int iteration,
                                                           HYPRE_Real rel_residual_norm );
 
+/*--------------------------------------------------------------------------
+ * hypre_KrylovPtrToPrecondCall
+ *
+ * Calls preconditioner setup, solve, and transpose solve functions through their
+ * interface-specific types (e.g. HYPRE_PtrToParSolverFcn), since calling them
+ * through the generic pointer type would be undefined behavior.
+ *--------------------------------------------------------------------------*/
+
+typedef HYPRE_Int  (*hypre_KrylovPtrToPrecondCall)       (hypre_KrylovPtrToPrecond precond,
+                                                          void *vdata, void *A, void *b, void *x);
+
 #endif
 /******************************************************************************
  * Copyright (c) 1998 Lawrence Livermore National Security, LLC and other
@@ -134,6 +145,7 @@ typedef struct
    hypre_KrylovPtrToCommInfo           CommInfo;
    hypre_KrylovPtrToPrecond            precond;
    hypre_KrylovPtrToPrecondSetup       precond_setup;
+   hypre_KrylovPtrToPrecondCall        precond_call;
 
 } hypre_BiCGSTABFunctions;
 
@@ -215,7 +227,8 @@ hypre_BiCGSTABFunctionsCreate(
    hypre_KrylovPtrToAxpy          Axpy,
    hypre_KrylovPtrToCommInfo      CommInfo,
    hypre_KrylovPtrToPrecondSetup  PrecondSetup,
-   hypre_KrylovPtrToPrecond       Precond
+   hypre_KrylovPtrToPrecond       Precond,
+   hypre_KrylovPtrToPrecondCall   PrecondCall
 );
 
 /**
@@ -294,6 +307,7 @@ typedef struct
    hypre_KrylovPtrToPrecondSetup       precond_setup;
    hypre_KrylovPtrToPrecond            precond;
    hypre_KrylovPtrToPrecondT           precondT;
+   hypre_KrylovPtrToPrecondCall        precond_call;
 
 } hypre_CGNRFunctions;
 
@@ -365,7 +379,8 @@ hypre_CGNRFunctionsCreate(
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
    hypre_KrylovPtrToPrecond            Precond,
-   hypre_KrylovPtrToPrecondT           PrecondT
+   hypre_KrylovPtrToPrecondT           PrecondT,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 );
 
 /**
@@ -445,6 +460,7 @@ typedef struct
    hypre_KrylovPtrToAxpy               Axpy;
    hypre_KrylovPtrToPrecond            precond;
    hypre_KrylovPtrToPrecondSetup       precond_setup;
+   hypre_KrylovPtrToPrecondCall        precond_call;
 
 } hypre_GMRESFunctions;
 
@@ -528,7 +544,8 @@ hypre_GMRESFunctionsCreate(
    hypre_KrylovPtrToScaleVector        ScaleVector,
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
-   hypre_KrylovPtrToPrecond            Precond
+   hypre_KrylovPtrToPrecond            Precond,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 );
 
 /**
@@ -609,6 +626,7 @@ typedef struct
    hypre_KrylovPtrToPrecond            precond;
    hypre_KrylovPtrToPrecondSetup       precond_setup;
    hypre_KrylovPtrToModifyPC           modify_pc;
+   hypre_KrylovPtrToPrecondCall        precond_call;
 
 } hypre_COGMRESFunctions;
 
@@ -693,7 +711,8 @@ hypre_COGMRESFunctionsCreate(
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToMassAxpy           MassAxpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
-   hypre_KrylovPtrToPrecond            Precond
+   hypre_KrylovPtrToPrecond            Precond,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 );
 
 /**
@@ -769,6 +788,7 @@ typedef struct
    hypre_KrylovPtrToAxpy               Axpy;
    hypre_KrylovPtrToPrecond            precond;
    hypre_KrylovPtrToPrecondSetup       precond_setup;
+   hypre_KrylovPtrToPrecondCall        precond_call;
 
 } hypre_LGMRESFunctions;
 
@@ -855,7 +875,8 @@ hypre_LGMRESFunctionsCreate(
    hypre_KrylovPtrToScaleVector        ScaleVector,
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
-   hypre_KrylovPtrToPrecond            Precond
+   hypre_KrylovPtrToPrecond            Precond,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 );
 
 /**
@@ -932,6 +953,7 @@ typedef struct
    hypre_KrylovPtrToPrecond            precond;
    hypre_KrylovPtrToPrecondSetup       precond_setup;
    hypre_KrylovPtrToModifyPC           modify_pc;
+   hypre_KrylovPtrToPrecondCall        precond_call;
 
 } hypre_FlexGMRESFunctions;
 
@@ -1013,7 +1035,8 @@ hypre_FlexGMRESFunctionsCreate(
    hypre_KrylovPtrToScaleVector        ScaleVector,
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
-   hypre_KrylovPtrToPrecond            Precond
+   hypre_KrylovPtrToPrecond            Precond,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 );
 
 /**
@@ -1091,6 +1114,7 @@ typedef struct
    hypre_KrylovPtrToAxpy               Axpy;
    hypre_KrylovPtrToPrecond            precond;
    hypre_KrylovPtrToPrecondSetup       precond_setup;
+   hypre_KrylovPtrToPrecondCall        precond_call;
 
 } hypre_PCGFunctions;
 
@@ -1212,7 +1236,8 @@ hypre_PCGFunctionsCreate(
    hypre_KrylovPtrToScaleVector        ScaleVector,
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
-   hypre_KrylovPtrToPrecond            Precond
+   hypre_KrylovPtrToPrecond            Precond,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 );
 
 /**

@@ -37,7 +37,8 @@ HYPRE_ParCSRBiCGSTABCreate( MPI_Comm comm, HYPRE_Solver *solver )
          hypre_ParKrylovAxpy,
          hypre_ParKrylovCommInfo,
          hypre_ParKrylovIdentitySetup,
-         hypre_ParKrylovIdentity );
+         hypre_ParKrylovIdentity,
+         hypre_ParKrylovPrecondCall );
    *solver = ( (HYPRE_Solver) hypre_BiCGSTABCreate( bicgstab_functions) );
 
    return hypre_error_flag;

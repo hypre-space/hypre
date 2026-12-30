@@ -1777,6 +1777,13 @@ HYPRE_Int
 hypre_StructKrylovMatvecDestroy_long_dbl( void *matvec_data );
 
 HYPRE_Int
+hypre_StructKrylovPrecondCall_flt( hypre_KrylovPtrToPrecond precond, void *vdata, void *A, void *b, void *x );
+HYPRE_Int
+hypre_StructKrylovPrecondCall_dbl( hypre_KrylovPtrToPrecond precond, void *vdata, void *A, void *b, void *x );
+HYPRE_Int
+hypre_StructKrylovPrecondCall_long_dbl( hypre_KrylovPtrToPrecond precond, void *vdata, void *A, void *b, void *x );
+
+HYPRE_Int
 hypre_StructKrylovScaleVector_flt( hypre_float alpha, void *x );
 HYPRE_Int
 hypre_StructKrylovScaleVector_dbl( hypre_double alpha, void *x );

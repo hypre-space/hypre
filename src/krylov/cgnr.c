@@ -34,7 +34,8 @@ hypre_CGNRFunctionsCreate(
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
    hypre_KrylovPtrToPrecond            Precond,
-   hypre_KrylovPtrToPrecondT           PrecondT
+   hypre_KrylovPtrToPrecondT           PrecondT,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 )
 {
    hypre_CGNRFunctions * cgnr_functions;
@@ -57,6 +58,7 @@ hypre_CGNRFunctionsCreate(
    cgnr_functions->precond_setup = PrecondSetup;
    cgnr_functions->precond       = Precond;
    cgnr_functions->precondT      = PrecondT;
+   cgnr_functions->precond_call  = PrecondCall;
 
    return cgnr_functions;
 }
@@ -173,7 +175,7 @@ hypre_CGNRSetup(void *cgnr_vdata,
 
    (cgnr_data -> matvec_data) = (*(cgnr_functions->MatvecCreate))(A, x);
 
-   ierr = precond_setup(precond_data, A, b, x);
+   ierr = (*(cgnr_functions->precond_call))(precond_setup, precond_data, A, b, x);
 
    /*-----------------------------------------------------
     * Allocate space for log info
@@ -336,7 +338,7 @@ hypre_CGNRSolve(void *cgnr_vdata,
    /* t = C^T*A^T*r */
    (*(cgnr_functions->MatvecT))(matvec_data, 1.0, A, r, 0.0, q);
    (*(cgnr_functions->ClearVector))(t);
-   precondT(precond_data, A, q, t);
+   (*(cgnr_functions->precond_call))(precondT, precond_data, A, q, t);
 
    /* p = r */
    (*(cgnr_functions->CopyVector))(r, p);
@@ -374,7 +376,7 @@ hypre_CGNRSolve(void *cgnr_vdata,
 
       /* q = A*C*p */
       (*(cgnr_functions->ClearVector))(t);
-      precond(precond_data, A, p, t);
+      (*(cgnr_functions->precond_call))(precond, precond_data, A, p, t);
       (*(cgnr_functions->Matvec))(matvec_data, 1.0, A, t, 0.0, q);
 
       /* alpha = gamma / <q,q> */
@@ -391,7 +393,7 @@ hypre_CGNRSolve(void *cgnr_vdata,
       /* t = C^T*A^T*r */
       (*(cgnr_functions->MatvecT))(matvec_data, 1.0, A, r, 0.0, q);
       (*(cgnr_functions->ClearVector))(t);
-      precondT(precond_data, A, q, t);
+      (*(cgnr_functions->precond_call))(precondT, precond_data, A, q, t);
 
       /* gamma = <t,t> */
       gamma = (*(cgnr_functions->InnerProd))(t, t);
@@ -417,7 +419,7 @@ hypre_CGNRSolve(void *cgnr_vdata,
           * Generate solution q = Cx
           *-----------------------------------------------------------------*/
          (*(cgnr_functions->ClearVector))(q);
-         precond(precond_data, A, x, q);
+         (*(cgnr_functions->precond_call))(precond, precond_data, A, x, q);
          /* r = b - Aq */
          (*(cgnr_functions->CopyVector))(b, r);
          (*(cgnr_functions->Matvec))(matvec_data, -1.0, A, q, 1.0, r);
@@ -445,7 +447,7 @@ hypre_CGNRSolve(void *cgnr_vdata,
    {
       (*(cgnr_functions->CopyVector))(x, q);
       (*(cgnr_functions->ClearVector))(x);
-      precond(precond_data, A, q, x);
+      (*(cgnr_functions->precond_call))(precond, precond_data, A, q, x);
    }
 
    /*-----------------------------------------------------------------------

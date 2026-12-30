@@ -27,7 +27,8 @@ HYPRE_SStructFlexGMRESCreate( MPI_Comm             comm,
          hypre_SStructKrylovCopyVector,
          hypre_SStructKrylovClearVector,
          hypre_SStructKrylovScaleVector, hypre_SStructKrylovAxpy,
-         hypre_SStructKrylovIdentitySetup, hypre_SStructKrylovIdentity );
+         hypre_SStructKrylovIdentitySetup, hypre_SStructKrylovIdentity,
+         hypre_SStructKrylovPrecondCall );
 
    *solver = ( (HYPRE_SStructSolver) hypre_FlexGMRESCreate( fgmres_functions ) );
 

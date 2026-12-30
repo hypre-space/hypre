@@ -2142,7 +2142,8 @@ hypre_AMGHybridSolve( void               *AMGhybrid_vdata,
                   hypre_ParKrylovInnerProd, hypre_ParKrylovCopyVector,
                   hypre_ParKrylovClearVector,
                   hypre_ParKrylovScaleVector, hypre_ParKrylovAxpy,
-                  hypre_ParKrylovIdentitySetup, hypre_ParKrylovIdentity );
+                  hypre_ParKrylovIdentitySetup, hypre_ParKrylovIdentity,
+                  hypre_ParKrylovPrecondCall );
             pcg_solver = hypre_PCGCreate( pcg_functions );
 
             hypre_PCGSetTol(pcg_solver, tol);
@@ -2209,7 +2210,8 @@ hypre_AMGHybridSolve( void               *AMGhybrid_vdata,
                   hypre_ParKrylovInnerProdTagged, hypre_ParKrylovCopyVector,
                   hypre_ParKrylovClearVector,
                   hypre_ParKrylovScaleVector, hypre_ParKrylovAxpy,
-                  hypre_ParKrylovIdentitySetup, hypre_ParKrylovIdentity );
+                  hypre_ParKrylovIdentitySetup, hypre_ParKrylovIdentity,
+                  hypre_ParKrylovPrecondCall );
             pcg_solver = hypre_GMRESCreate( gmres_functions );
 
             hypre_GMRESSetTol(pcg_solver, tol);
@@ -2272,7 +2274,8 @@ hypre_AMGHybridSolve( void               *AMGhybrid_vdata,
                   hypre_ParKrylovClearVector,
                   hypre_ParKrylovScaleVector, hypre_ParKrylovAxpy,
                   hypre_ParKrylovCommInfo,
-                  hypre_ParKrylovIdentitySetup, hypre_ParKrylovIdentity );
+                  hypre_ParKrylovIdentitySetup, hypre_ParKrylovIdentity,
+                  hypre_ParKrylovPrecondCall );
             pcg_solver = hypre_BiCGSTABCreate( bicgstab_functions );
 
             hypre_BiCGSTABSetTol(pcg_solver, tol);
@@ -2505,8 +2508,8 @@ hypre_AMGHybridSolve( void               *AMGhybrid_vdata,
             }
          }
 
-         pcg_precond_solve = (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_BoomerAMGSolve;
-         pcg_precond_setup = (HYPRE_Int (*)(void*, void*, void*, void*)) hypre_BoomerAMGSetup;
+         pcg_precond_solve = (HYPRE_Int (*)(void*, void*, void*, void*)) HYPRE_BoomerAMGSolve;
+         pcg_precond_setup = (HYPRE_Int (*)(void*, void*, void*, void*)) HYPRE_BoomerAMGSetup;
          (AMGhybrid_data -> pcg_precond_setup) = pcg_precond_setup;
          (AMGhybrid_data -> pcg_precond_solve) = pcg_precond_solve;
          (AMGhybrid_data -> pcg_precond) = pcg_precond;

@@ -62,6 +62,7 @@ typedef struct
    hypre_KrylovPtrToPrecond            precond;
    hypre_KrylovPtrToPrecondSetup       precond_setup;
    hypre_KrylovPtrToModifyPC           modify_pc;
+   hypre_KrylovPtrToPrecondCall        precond_call;
 
 } hypre_FlexGMRESFunctions;
 
@@ -143,7 +144,8 @@ hypre_FlexGMRESFunctionsCreate(
    hypre_KrylovPtrToScaleVector        ScaleVector,
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
-   hypre_KrylovPtrToPrecond            Precond
+   hypre_KrylovPtrToPrecond            Precond,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 );
 
 /**

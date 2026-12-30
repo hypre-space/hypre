@@ -66,6 +66,7 @@ typedef struct
    hypre_KrylovPtrToPrecond            precond;
    hypre_KrylovPtrToPrecondSetup       precond_setup;
    hypre_KrylovPtrToModifyPC           modify_pc;
+   hypre_KrylovPtrToPrecondCall        precond_call;
 
 } hypre_COGMRESFunctions;
 
@@ -150,7 +151,8 @@ hypre_COGMRESFunctionsCreate(
    hypre_KrylovPtrToAxpy               Axpy,
    hypre_KrylovPtrToMassAxpy           MassAxpy,
    hypre_KrylovPtrToPrecondSetup       PrecondSetup,
-   hypre_KrylovPtrToPrecond            Precond
+   hypre_KrylovPtrToPrecond            Precond,
+   hypre_KrylovPtrToPrecondCall        PrecondCall
 );
 
 /**
