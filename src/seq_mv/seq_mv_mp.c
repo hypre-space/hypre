@@ -96,6 +96,14 @@ hypre_SeqVectorConvert_mp (hypre_Vector *v,
 
    HYPRE_MemoryLocation data_location = hypre_VectorMemoryLocation(v);
 
+#if defined(HYPRE_USING_GPU)
+   /* hypre_long_double is double in GPU builds */
+   if (new_precision == HYPRE_REAL_LONGDOUBLE)
+   {
+      new_precision = HYPRE_REAL_DOUBLE;
+   }
+#endif
+
    if (new_precision == data_precision)
    {
       return hypre_error_flag;
@@ -170,6 +178,14 @@ hypre_CSRMatrixConvert_mp (hypre_CSRMatrix *A,
    HYPRE_Int size = hypre_CSRMatrixNumNonzeros(A);
 #if defined(HYPRE_DEBUG)
    hypre_CSRMatrixCheckSetNumNonzeros(A);
+#endif
+
+#if defined(HYPRE_USING_GPU)
+   /* hypre_long_double is double in GPU builds */
+   if (new_precision == HYPRE_REAL_LONGDOUBLE)
+   {
+      new_precision = HYPRE_REAL_DOUBLE;
+   }
 #endif
 
    if (new_precision == data_precision)
