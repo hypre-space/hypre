@@ -304,9 +304,9 @@ main( hypre_int argc,
    HYPRE_ParVector x_slvr = NULL;
    HYPRE_ParVector x_pc = NULL;
 
-   long double     final_res_norm_ldbl;
-   double          final_res_norm_dbl;
-   float           final_res_norm_flt;
+   hypre_long_double final_res_norm_ldbl;
+   hypre_double      final_res_norm_dbl;
+   hypre_float       final_res_norm_flt;
 
    void        *final_res_norm = &final_res_norm_dbl;
 
@@ -3480,16 +3480,17 @@ main( hypre_int argc,
     *-----------------------------------------------------------*/
    if (myid == 0)
    {
+      /* The residual type follows the solver, while hypre_printf uses HYPRE_Real. */
       switch (solver_precision)
       {
          case HYPRE_REAL_SINGLE:
-            hypre_printf("Final Relative Residual Norm = %e\n", final_res_norm_flt);
+            printf("Final Relative Residual Norm = %e\n", final_res_norm_flt);
             break;
          case HYPRE_REAL_DOUBLE:
-            hypre_printf("Final Relative Residual Norm = %e\n", final_res_norm_dbl);
+            printf("Final Relative Residual Norm = %e\n", final_res_norm_dbl);
             break;
          case HYPRE_REAL_LONGDOUBLE:
-            hypre_printf("Final Relative Residual Norm = %e\n", final_res_norm_ldbl);
+            printf("Final Relative Residual Norm = %Le\n", (long double) final_res_norm_ldbl);
             break;
       }
       hypre_printf("\n");

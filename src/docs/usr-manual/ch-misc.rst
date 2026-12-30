@@ -253,6 +253,10 @@ For GPU-specific options, see the :ref:`gpu_build` section below.
        | no GPU support)
      - ``--enable-long-double``
      - ``-DHYPRE_ENABLE_LONG_DOUBLE=ON``
+   * - | :ref:`Mixed precision <ch-MPrecision>`
+       | (default is off)
+     - ``--enable-mixed-precision``
+     - ``-DHYPRE_ENABLE_MIXED_PRECISION=ON``
    * - | Link-time optimization
        | (default is off)
      - N/A

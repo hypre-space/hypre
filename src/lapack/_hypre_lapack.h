@@ -17,7 +17,7 @@
 #include "_hypre_utilities.h"
 #include "_hypre_fortran.h"
 
-#ifdef HYPRE_MIXED_PRECISION
+#if defined(HYPRE_MIXED_PRECISION) && defined(HYPRE_USING_HYPRE_LAPACK)
 #include "_hypre_lapack_mup_def.h"
 #endif
 
@@ -216,7 +216,7 @@ HYPRE_Int hypre_dtrtri (const char *uplo, const char *diag, HYPRE_Int *n, HYPRE_
 }
 #endif
 
-#ifdef HYPRE_MIXED_PRECISION
+#if defined(HYPRE_MIXED_PRECISION) && defined(HYPRE_USING_HYPRE_LAPACK)
 /* The following is for user compiles and the order is important.  The first
  * header ensures that we do not change prototype names in user files or in the
  * second header file.  The second header contains all the prototypes needed by

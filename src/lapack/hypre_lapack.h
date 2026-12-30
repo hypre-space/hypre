@@ -39,6 +39,17 @@
 #define idamax_  hypre_idamax
 
 /* f2c library routines */
+#if defined(HYPRE_MIXED_PRECISION) && !defined(HYPRE_USING_HYPRE_BLAS)
+/* An external BLAS has no f2c helpers. Use the precision-specific copies
+ * built with LAPACK even when the BLAS name mappings are disabled. */
+#define s_cmp    HYPRE_FIXEDPRECISION_FUNC(hypre_s_cmp)
+#define s_copy   HYPRE_FIXEDPRECISION_FUNC(hypre_s_copy)
+#define s_cat    HYPRE_FIXEDPRECISION_FUNC(hypre_s_cat)
+#define d_lg10   HYPRE_FIXEDPRECISION_FUNC(hypre_d_lg10)
+#define d_sign   HYPRE_FIXEDPRECISION_FUNC(hypre_d_sign)
+#define pow_dd   HYPRE_FIXEDPRECISION_FUNC(hypre_pow_dd)
+#define pow_di   HYPRE_FIXEDPRECISION_FUNC(hypre_pow_di)
+#else
 #define s_cmp    hypre_s_cmp
 #define s_copy   hypre_s_copy
 #define s_cat    hypre_s_cat
@@ -46,6 +57,7 @@
 #define d_sign   hypre_d_sign
 #define pow_dd   hypre_pow_dd
 #define pow_di   hypre_pow_di
+#endif
 
 /* lapack */
 #define dbdsqr_  hypre_dbdsqr

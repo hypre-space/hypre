@@ -85,7 +85,7 @@ hypre_ParVectorConvert_mp( hypre_ParVector *v,
 {
    hypre_Vector *v_local = hypre_ParVectorLocalVector(v);
    hypre_SeqVectorConvert_mp (v_local, new_precision);
-   hypre_VectorPrecision(v) = new_precision;
+   hypre_ParVectorPrecision(v) = hypre_VectorPrecision(v_local);
    return (hypre_error_flag);
 }
 /*--------------------------------------------------------------------------
@@ -103,7 +103,7 @@ hypre_ParCSRMatrixConvert_mp( hypre_ParCSRMatrix *A,
    hypre_CSRMatrixConvert_mp (A_diag, new_precision);
    hypre_CSRMatrixConvert_mp (A_offd, new_precision);
 
-   hypre_ParCSRMatrixPrecision(A) = new_precision;
+   hypre_ParCSRMatrixPrecision(A) = hypre_CSRMatrixPrecision(A_diag);
 
    return (hypre_error_flag);
 }

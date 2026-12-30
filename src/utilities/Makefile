@@ -59,6 +59,7 @@ FILES =\
  merge_sort.c\
  mmio.c\
  prefix_sum.c\
+ printf.c\
  qsort.c\
  unique.c\
  utilities.c\
@@ -98,7 +99,7 @@ ifeq (${MP_BUILD}, 1)
 MP_FILES += printf.c multiprecision.c
 MP_CUFILES += umpire.c
 else
-FILES += printf.c multiprecision.c
+FILES += multiprecision.c
 CUFILES += umpire.c
 endif
 
